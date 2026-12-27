@@ -1,0 +1,257 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+class CompassReading {
+  final bool available;
+  final double heading;
+  final int accuracy;
+  final double magneticField;
+
+  const CompassReading({
+    required this.available,
+    required this.heading,
+    required this.accuracy,
+    required this.magneticField,
+  });
+
+  bool get hasInterference => magneticField > 65.0;
+}
+
+class NotificationHealth {
+  final bool notificationsEnabled;
+  final bool exactAlarmAllowed;
+  final bool ignoringBatteryOptimization;
+  final bool dndAccessGranted;
+  final bool adhanChannelMuted;
+  final int scheduledAlarmCount;
+  final String manufacturer;
+  final String model;
+  final int sdkInt;
+
+  const NotificationHealth({
+    required this.notificationsEnabled,
+    required this.exactAlarmAllowed,
+    required this.ignoringBatteryOptimization,
+    required this.dndAccessGranted,
+    required this.adhanChannelMuted,
+    required this.scheduledAlarmCount,
+    required this.manufacturer,
+    required this.model,
+    required this.sdkInt,
+  });
+
+  factory NotificationHealth.unavailable() => const NotificationHealth(
+        notificationsEnabled: false,
+        exactAlarmAllowed: false,
+        ignoringBatteryOptimization: false,
+        dndAccessGranted: false,
+        adhanChannelMuted: false,
+        scheduledAlarmCount: 0,
+        manufacturer: 'Non-Android',
+        model: '',
+        sdkInt: 0,
+      );
+
+  bool get isHealthy =>
+      notificationsEnabled && exactAlarmAllowed && !adhanChannelMuted;
+}
+
+class NativeBridge {
+  static const _channel = MethodChannel('com.salahplus.app/native');
+  static const _compassChannel = EventChannel('com.salahplus.app/compass');
+
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<bool> scheduleAlarms(List<Map<String, dynamic>> alarms) async {
+    if (!_isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('scheduleAlarms', {
+        'alarmsJson': jsonEncode(alarms),
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> cancelAllAlarms() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('cancelAllAlarms') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> testAdhan({
+    required String title,
+    required String body,
+    String? audioUrl,
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('testAdhan', {
+            'title': title,
+            'body': body,
+            'audioUrl': audioUrl,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<NotificationHealth> getNotificationHealth() async {
+    if (!_isAndroid) return NotificationHealth.unavailable();
+    try {
+      final map = await _channel
+          .invokeMapMethod<String, dynamic>('getNotificationHealth');
+      if (map == null) return NotificationHealth.unavailable();
+      return NotificationHealth(
+        notificationsEnabled: map['notificationsEnabled'] == true,
+        exactAlarmAllowed: map['exactAlarmAllowed'] == true,
+        ignoringBatteryOptimization: map['ignoringBatteryOptimization'] == true,
+        dndAccessGranted: map['dndAccessGranted'] == true,
+        adhanChannelMuted: map['adhanChannelMuted'] == true,
+        scheduledAlarmCount: (map['scheduledAlarmCount'] as num?)?.toInt() ?? 0,
+        manufacturer: (map['manufacturer'] ?? '').toString(),
+        model: (map['model'] ?? '').toString(),
+        sdkInt: (map['sdkInt'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return NotificationHealth.unavailable();
+    }
+  }
+
+  static Future<void> openNotificationSettings() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('openNotificationSettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openExactAlarmSettings() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('openExactAlarmSettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openBatterySettings() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('openBatterySettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openDndSettings() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('openDndSettings');
+    } catch (_) {}
+  }
+
+  static Future<bool> setMosqueSilentMode(bool enabled) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('setMosqueSilentMode', {
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> playAudio({
+    required String url,
+    required String title,
+    String subtitle = '',
+    double speed = 1.0,
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('playAudio', {
+            'url': url,
+            'title': title,
+            'subtitle': subtitle,
+            'speed': speed,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> pauseAudio() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('pauseAudio');
+    } catch (_) {}
+  }
+
+  static Future<void> resumeAudio() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('resumeAudio');
+    } catch (_) {}
+  }
+
+  static Future<void> stopAudio() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('stopAudio');
+    } catch (_) {}
+  }
+
+  static Future<void> updateWidgets(Map<String, String> payload) async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('updateWidgets', payload);
+    } catch (_) {}
+  }
+
+  static Future<({double lat, double lng})?> getLastLocation() async {
+    if (!_isAndroid) return null;
+    try {
+      final map =
+          await _channel.invokeMapMethod<String, dynamic>('getLastLocation');
+      if (map == null) return null;
+      return (
+        lat: (map['lat'] as num).toDouble(),
+        lng: (map['lng'] as num).toDouble(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Stream<CompassReading> compassStream() {
+    if (!_isAndroid) {
+      return Stream.value(const CompassReading(
+        available: false,
+        heading: 0,
+        accuracy: 0,
+        magneticField: 0,
+      ));
+    }
+    return _compassChannel.receiveBroadcastStream().map((event) {
+      if (event is Map) {
+        return CompassReading(
+          available: event['available'] == true,
+          heading: (event['heading'] as num?)?.toDouble() ?? 0.0,
+          accuracy: (event['accuracy'] as num?)?.toInt() ?? 0,
+          magneticField: (event['magneticField'] as num?)?.toDouble() ?? 45.0,
+        );
+      }
+      return const CompassReading(
+        available: false,
+        heading: 0,
+        accuracy: 0,
+        magneticField: 0,
+      );
+    }).handleError((_) {});
+  }
+}

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SALAH PLUS — Mosque Admin Portal</title>
+  <style>
+    :root {
+      --emerald: #064E3B;
+      --deep: #02382D;
+      --gold: #D6B36A;
+      --soft-gold: #F3E4BE;
+      --ivory: #FAF9F5;
+      --charcoal: #172421;
+      --border: #E3DED1;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--ivory); color: var(--charcoal); }
+    header { background: linear-gradient(135deg, var(--deep), var(--emerald)); color: white; padding: 20px 28px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--gold); }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: 1.5px; color: var(--gold); }
+    header small { color: var(--soft-gold); font-size: 12px; }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 20px; }
+    .card { background: white; border: 1px solid var(--border); border-radius: 18px; padding: 20px; box-shadow: 0 4px 14px rgba(2,56,45,0.06); }
+    h2 { margin-top: 0; font-size: 17px; color: var(--deep); border-left: 4px solid var(--gold); padding-left: 10px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; color: #3d524c; }
+    input, select, textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; }
+    .row { display: grid; grid-template-columns: 90px 1fr 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .row strong { font-size: 12px; color: var(--deep); }
+    button { background: var(--emerald); color: white; border: none; padding: 11px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    button.secondary { background: white; color: var(--deep); border: 1px solid var(--gold); margin-left: 8px; }
+    pre { background: #071F1B; color: #F3E4BE; padding: 14px; border-radius: 12px; font-size: 12px; overflow-x: auto; max-height: 360px; }
+    .badge { display: inline-block; background: rgba(214,179,106,0.2); color: var(--deep); border: 1px solid var(--gold); border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 700; }
+    @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+    @media print { header button, .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SALAH PLUS — MOSQUE ADMIN PORTAL</h1>
+      <small>Authorized Masjid Committee Timetable Manager • Free Forever • Zero Ads</small>
+    </div>
+    <span class="badge">Verification Required Before Public Sync</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Register / Update Masjid Timetable</h2>
+      <label>Masjid Name *</label>
+      <input id="mName" placeholder="e.g., Masjid Al-Noor (Committee Authorized)" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label>Locality / Address</label><input id="mAddr" placeholder="Park Circus, Kolkata" /></div>
+        <div><label>Schedule Type</label>
+          <select id="mType">
+            <option value="daily">Daily Schedule</option>
+            <option value="ramadan">Ramadan Schedule</option>
+            <option value="eid">Eid Schedule</option>
+            <option value="seasonal">Seasonal Override</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label>Valid From</label><input id="vFrom" type="date" /></div>
+        <div><label>Valid Until</label><input id="vUntil" type="date" /></div>
+      </div>
+
+      <h2 style="margin-top:20px;">Waqt • Azan • Jamaat (Separated)</h2>
+      <div class="row"><strong>PRAYER</strong><small>Waqt (opt)</small><small>Azan</small><small>Jamaat</small></div>
+      <div id="prayerRows"></div>
+
+      <label>Jummah Khutbah / Jamaat Sessions (comma separated)</label>
+      <input id="jummah" placeholder="1st: Khutbah 13:00 / Jamaat 13:30, 2nd: 14:15" />
+
+      <label>Announcement for Followers</label>
+      <textarea id="announce" rows="2" placeholder="Optional announcement (e.g., Taraweeh starts tonight after Isha)"></textarea>
+
+      <div class="no-print">
+        <button onclick="generate()">Generate JSON & QR Payload</button>
+        <button class="secondary" onclick="window.print()">Print Timetable</button>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2>Supabase API Payload & QR Code</h2>
+      <p style="font-size:12.5px;color:#5D6D69;">Connect this portal to your Supabase project URL & anon/service auth key (see <code>backend/supabase_schema.sql</code>). Verification documents remain strictly private and never appear in public endpoints.</p>
+      <pre id="output">// Fill out your masjid schedule and click "Generate JSON & QR Payload"</pre>
+      <h2 style="margin-top:18px;">Deep-Link QR String</h2>
+      <input id="qrText" readonly placeholder="salahplus://masjid/..." />
+      <p style="font-size:11.5px;color:#5D6D69;margin-top:8px;">Tip: Render this string as a QR code for your mosque notice board so congregants can import schedules instantly.</p>
+    </aside>
+  </main>
+
+  <script>
+    const prayers = ['fajr','dhuhr','asr','maghrib','isha'];
+    const host = document.getElementById('prayerRows');
+    prayers.forEach(p => {
+      host.innerHTML += `<div class="row">
+        <strong>${p.toUpperCase()}</strong>
+        <input id="${p}_w" type="time" />
+        <input id="${p}_a" type="time" />
+        <input id="${p}_j" type="time" />
+      </div>`;
+    });
+
+    function generate() {
+      const name = document.getElementById('mName').value.trim();
+      if (!name) { alert('Please enter your masjid name.'); return; }
+      const daily = {};
+      prayers.forEach(p => {
+        daily[p] = {
+          waqt: document.getElementById(`${p}_w`).value || null,
+          azan: document.getElementById(`${p}_a`).value || null,
+          jamaat: document.getElementById(`${p}_j`).value || null,
+        };
+      });
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      const payload = {
+        mosque: { name, slug, address: document.getElementById('mAddr').value.trim(), is_verified: false },
+        schedule_type: document.getElementById('mType').value,
+        valid_from: document.getElementById('vFrom').value || null,
+        valid_until: document.getElementById('vUntil').value || null,
+        daily,
+        jummah_note: document.getElementById('jummah').value.trim() || null,
+        announcement: document.getElementById('announce').value.trim() || null,
+        generated_at: new Date().toISOString()
+      };
+      document.getElementById('output').textContent = JSON.stringify(payload, null, 2);
+      document.getElementById('qrText').value = `salahplus://masjid/${slug}`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#02382D</color>
+    <color name="royal_emerald">#064E3B</color>
+    <color name="deep_emerald">#02382D</color>
+    <color name="champagne_gold">#D6B36A</color>
+    <color name="soft_gold">#F3E4BE</color>
+    <color name="ivory_white">#FAF9F5</color>
+</resources>

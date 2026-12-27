@@ -1,0 +1,388 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../core/l10n/app_l10n.dart';
+import '../../../core/services/local_db.dart';
+import '../../../core/services/settings_provider.dart';
+import '../../../core/theme/salah_colors.dart';
+import '../../../core/theme/salah_theme.dart';
+import '../../../shared/widgets/luxury_components.dart';
+import '../../prayer/prayer_calculator.dart';
+import '../../prayer/prayer_providers.dart';
+
+class AppearanceSettingsScreen extends ConsumerWidget {
+  const AppearanceSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Appearance & Accessibility')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SectionHeader(title: 'Luxury Themes'),
+          const SizedBox(height: 8),
+          ...AppThemePreset.values.map((t) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: RadioListTile<AppThemePreset>(
+                  value: t,
+                  groupValue: s.themePreset,
+                  activeColor: SalahColors.champagneGold,
+                  title: Text(t.label(s.appLanguage), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onChanged: (v) {
+                    if (v != null) ref.read(settingsProvider.notifier).update((c) => c.copyWith(themePreset: v));
+                  },
+                ),
+              )),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            value: s.showDynamicBackgrounds,
+            title: const Text('Dynamic Prayer-Time Backgrounds'),
+            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(showDynamicBackgrounds: v)),
+          ),
+          SwitchListTile(
+            value: s.enableAnimations,
+            title: const Text('Smooth Animations'),
+            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(enableAnimations: v)),
+          ),
+          SwitchListTile(
+            value: s.seniorLargeText,
+            title: const Text('Senior Citizen / Large Text Mode'),
+            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(seniorLargeText: v)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class LanguageSettingsScreen extends ConsumerWidget {
+  const LanguageSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Languages & Reading Options')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('Interface supports strictly 5 official languages: English, Hindi, Arabic (RTL), Urdu (RTL), and Bengali.'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SectionHeader(title: 'App Interface Language'),
+          const SizedBox(height: 8),
+          ...AppLanguage.supported.map((lang) => RadioListTile<String>(
+                value: lang.code,
+                groupValue: s.appLanguage,
+                activeColor: SalahColors.champagneGold,
+                title: Text('${lang.nativeName} — ${lang.englishName}'),
+                onChanged: (v) {
+                  if (v != null) ref.read(settingsProvider.notifier).update((c) => c.copyWith(appLanguage: v));
+                },
+              )),
+          const Divider(height: 24),
+          SectionHeader(title: 'Independent Translation Preferences'),
+          const SizedBox(height: 8),
+          _langDropdown('Quran Translation', s.quranTranslationLang,
+              (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(quranTranslationLang: v))),
+          _langDropdown('Hadith Translation', s.hadithTranslationLang,
+              (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(hadithTranslationLang: v))),
+          _langDropdown('Dua Translation', s.duaTranslationLang,
+              (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(duaTranslationLang: v))),
+          SwitchListTile(
+            value: s.showTransliteration,
+            title: const Text('Show English Transliteration'),
+            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(showTransliteration: v)),
+          ),
+          SwitchListTile(
+            value: s.showMultiTranslation,
+            title: const Text('Compare Multiple Translations Simultaneously'),
+            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(showMultiTranslation: v)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _langDropdown(String label, String val, ValueChanged<String> onChanged) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: DropdownButtonFormField<String>(
+          value: val,
+          decoration: InputDecoration(labelText: label),
+          items: AppLanguage.supported
+              .where((l) => l.code != 'ar')
+              .map((l) => DropdownMenuItem(value: l.code, child: Text('${l.nativeName} (${l.englishName})')))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
+}
+
+class BookmarksNotesScreen extends StatefulWidget {
+  const BookmarksNotesScreen({super.key});
+
+  @override
+  State<BookmarksNotesScreen> createState() => _BookmarksNotesScreenState();
+}
+
+class _BookmarksNotesScreenState extends State<BookmarksNotesScreen> {
+  List<Map<String, dynamic>> _bookmarks = [];
+  List<Map<String, dynamic>> _notes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final b = await LocalDb.instance.queryAll('bookmarks', orderBy: 'created_at DESC');
+    final n = await LocalDb.instance.queryAll('notes', orderBy: 'updated_at DESC');
+    if (mounted) setState(() { _bookmarks = b; _notes = n; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Bookmarks & Private Notes'),
+          bottom: const TabBar(tabs: [Tab(text: 'Bookmarks'), Tab(text: 'Notes')]),
+        ),
+        body: TabBarView(
+          children: [
+            _bookmarks.isEmpty
+                ? const Center(child: Text('No bookmarks saved yet.'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _bookmarks.length,
+                    itemBuilder: (ctx, i) {
+                      final b = _bookmarks[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text(b['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text((b['snippet'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              await LocalDb.instance.deleteByKey('bookmarks', 'id', b['id']);
+                              _load();
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+            _notes.isEmpty
+                ? const Center(child: Text('No personal notes saved yet.'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _notes.length,
+                    itemBuilder: (ctx, i) {
+                      final n = _notes[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text('${n['kind']} • ${n['ref_id']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(n['body'].toString()),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              await LocalDb.instance.deleteByKey('notes', 'id', n['id']);
+                              _load();
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class PrivacyBackupScreen extends ConsumerWidget {
+  const PrivacyBackupScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Privacy, Backup & Data')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                '• Zero Advertising SDKs\n'
+                '• Zero Personal Data Selling\n'
+                '• Zero Mandatory Login\n'
+                '• All worship logs, notes, Qaza ledger & imported schedules stay privately on your device.',
+                style: TextStyle(height: 1.65),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final json = await LocalDb.instance.exportBackupJson();
+              await Share.share(const JsonEncoder.withIndent('  ').convert(json), subject: 'Salah Plus Local Backup');
+            },
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Export Private JSON Backup'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: SalahColors.errorRose),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Wipe all local data?'),
+                  content: const Text('Deletes bookmarks, notes, prayer tracker, Qaza ledger, Tasbih counts, and saved masjids.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                    ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Wipe')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                await LocalDb.instance.wipeAllUserData();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All local user data wiped.')));
+                }
+              }
+            },
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Delete All Personal Data'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class WidgetsSettingsScreen extends ConsumerWidget {
+  const WidgetsSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    final rows = ref.watch(todayResolvedProvider);
+    final hijri = PrayerCalculator.toHijri(DateTime.now(), offsetDays: s.hijriOffsetDays);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Android Home Screen Widgets')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('Three native Android AppWidgets are registered: Next Prayer & Countdown, Local Masjid Timetable, and Daily Ayah. Long-press your home screen → Widgets → Salah Plus to place them.'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: () async {
+              await syncAlarmsAndWidgets(rows: rows, settings: s, hijri: hijri);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Synced latest prayer schedule to Android widgets!')));
+              }
+            },
+            icon: const Icon(Icons.sync),
+            label: const Text('Push Latest Data to Widgets'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SourcesLicensesScreen extends StatelessWidget {
+  const SourcesLicensesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      ('Holy Quran (Uthmani Arabic)', 'Tanzil Project via AlQuran Cloud API • Verbatim unmodified text (CC BY 3.0 — attribution preserved).'),
+      ('Translations (EN/HI/UR/BN/Translit)', 'Saheeh Int., S.F. Khan & S.R. Nadwi, F.M. Jalandhry, Muhiuddin Khan via AlQuran Cloud — confirm publisher redistribution rights before commercial Play Store release.'),
+      ('99 Names of Allah', 'AlAdhan API (/v1/asmaAlHusna) — complete 99 verified entries.'),
+      ('40 Hadith Nawawi / Qudsi / Bukhari & Muslim starter', 'fawazahmed0/hadith-api CDN — verify individual translation redistribution licenses in docs/CONTENT_LICENSING_REGISTER.md.'),
+      ('Prayer Times & Qibla Math', 'Pure-Dart NOAA/Meeus astronomical engine verified against AlAdhan reference.'),
+      ('Typography Fonts', 'Inter, Amiri, Noto Nastaliq Urdu, Noto Sans Bengali, Noto Sans Devanagari — SIL Open Font License (OFL).'),
+      ('Haramain Live Links', 'External official links only — zero unauthorized restreaming.'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sources & Licenses Register')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: items
+            .map((e) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const Icon(Icons.verified_outlined, color: SalahColors.champagneGold),
+                    title: Text(e.$1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    subtitle: Text(e.$2, style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ))
+            .toList(),
+      ),
+    );
+  }
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('About Salah Plus')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.asset('assets/images/app_icon.png', width: 92, height: 92),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text('SALAH PLUS', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 2)),
+          const Text('One App for Every Muslim', textAlign: TextAlign.center, style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 16),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Version: 1.0.0+1\nPackage: com.salahplus.app\n\n'
+                'Strict Free Forever Policy:\n'
+                '• No Subscriptions\n'
+                '• No In-App Purchases\n'
+                '• No Ads or Ad SDKs\n'
+                '• No Mandatory Login\n'
+                '• No Selling Personal Data\n\n'
+                'Built with priority on accurate local masjid prayer schedules (especially Kolkata, West Bengal & India), authentic religious text integrity, offline reliability, and peaceful luxury design.',
+                style: TextStyle(height: 1.6),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

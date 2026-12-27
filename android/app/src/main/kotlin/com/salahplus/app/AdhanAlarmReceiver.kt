@@ -1,0 +1,150 @@
+package com.salahplus.app
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+
+class AdhanAlarmReceiver : BroadcastReceiver() {
+    companion object {
+        const val ACTION_PRAYER_ALARM = "com.salahplus.app.ACTION_PRAYER_ALARM"
+        const val ACTION_STOP_ADHAN = "com.salahplus.app.ACTION_STOP_ADHAN"
+
+        fun ensureChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channels = listOf(
+                NotificationChannel("adhan_channel", "Adhan & Prayer Calls", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Exact local masjid Adhan and Jamaat alerts"
+                    enableVibration(true)
+                },
+                NotificationChannel("waqt_channel", "Waqt & Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Prayer start time, Leave-for-Masjid, and Jummah reminders"
+                },
+                NotificationChannel("ramadan_channel", "Sehri & Iftar", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Ramadan Sehri, Iftar, and Tahajjud reminders"
+                },
+                NotificationChannel("audio_channel", "Quran & Adhan Playback", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Active audio playback controls"
+                }
+            )
+            channels.forEach { nm.createNotificationChannel(it) }
+        }
+
+        fun showPrayerNotification(
+            context: Context,
+            id: Int,
+            title: String,
+            body: String,
+            channel: String,
+            audioUrl: String?,
+            vibrate: Boolean
+        ) {
+            ensureChannels(context)
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openPi = PendingIntent.getActivity(
+                context, id, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val stopIntent = Intent(context, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP_ADHAN }
+            val stopPi = PendingIntent.getBroadcast(
+                context, 9999, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val builder = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_stat_salah_plus)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setColor(0xFF064E3B.toInt())
+                .setContentIntent(openPi)
+
+            if (vibrate) builder.setVibrate(longArrayOf(0, 350, 200, 350))
+            if (!audioUrl.isNullOrBlank()) {
+                builder.addAction(0, "Stop Audio", stopPi)
+                val svc = Intent(context, AdhanAudioService::class.java).apply {
+                    action = AdhanAudioService.ACTION_PLAY
+                    putExtra("url", audioUrl)
+                    putExtra("title", title)
+                    putExtra("subtitle", body)
+                }
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(svc)
+                    else context.startService(svc)
+                } catch (_: Exception) {
+                    // Android 12+ background restrictions fallback: notification still delivered
+                }
+            }
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(id, builder.build())
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_STOP_ADHAN -> {
+                context.startService(Intent(context, AdhanAudioService::class.java).apply {
+                    action = AdhanAudioService.ACTION_STOP
+                })
+            }
+            ACTION_PRAYER_ALARM -> {
+                val id = intent.getIntExtra("id", 1001)
+                val title = intent.getStringExtra("title") ?: "Salah Plus"
+                val body = intent.getStringExtra("body") ?: "It is time for prayer."
+                val channel = intent.getStringExtra("channel") ?: "adhan_channel"
+                val audioUrl = intent.getStringExtra("audioUrl")
+                val vibrate = intent.getBooleanExtra("vibrate", true)
+                showPrayerNotification(context, id, title, body, channel, audioUrl, vibrate)
+            }
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                rescheduleStoredAlarms(context)
+            }
+        }
+    }
+
+    private fun rescheduleStoredAlarms(context: Context) {
+        val raw = context.getSharedPreferences("salah_plus_alarms", Context.MODE_PRIVATE)
+            .getString("alarms_json", null) ?: return
+        val arr = JSONArray(raw)
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val now = System.currentTimeMillis()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val triggerAt = obj.getLong("triggerAtMs")
+            if (triggerAt <= now) continue
+            val reqCode = obj.getInt("id")
+            val i2 = Intent(context, AdhanAlarmReceiver::class.java).apply {
+                action = ACTION_PRAYER_ALARM
+                putExtra("id", reqCode)
+                putExtra("title", obj.optString("title", "Prayer Reminder"))
+                putExtra("body", obj.optString("body", ""))
+                putExtra("channel", obj.optString("channel", "adhan_channel"))
+                putExtra("audioUrl", obj.optString("audioUrl", ""))
+                putExtra("vibrate", obj.optBoolean("vibrate", true))
+            }
+            val pi = PendingIntent.getBroadcast(
+                context, reqCode, i2, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                } else {
+                    am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                }
+            } catch (_: SecurityException) {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        }
+    }
+}

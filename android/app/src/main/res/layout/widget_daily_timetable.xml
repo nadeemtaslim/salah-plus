@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/tv_timetable_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="SALAH PLUS • MASJID TIMETABLE"
+        android:textColor="#D6B36A"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.08"/>
+
+    <TextView
+        android:id="@+id/tv_timetable_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Open Salah Plus to load today's Waqt, Azan &amp; Jamaat schedule."
+        android:textColor="#FAF9F5"
+        android:textSize="12sp"
+        android:lineSpacingExtra="3dp"/>
+</LinearLayout>
