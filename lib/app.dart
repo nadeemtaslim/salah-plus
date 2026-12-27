@@ -29,6 +29,7 @@ import 'features/more/screens/download_manager_screen.dart';
 import 'features/more/screens/more_screen.dart';
 import 'features/more/screens/search_screen.dart';
 import 'features/more/screens/settings_screens.dart';
+import 'features/prayer/screens/adhan_player_screen.dart';
 import 'features/prayer/screens/adhan_settings_screen.dart';
 import 'features/prayer/screens/manual_timetable_screen.dart';
 import 'features/prayer/screens/monthly_timetable_screen.dart';
@@ -85,6 +86,13 @@ final appRouter = GoRouter(
     GoRoute(path: '/timetable-scanner', builder: (_, __) => const TimetableScannerScreen()),
     GoRoute(path: '/prayer-comparison', builder: (_, __) => const PrayerComparisonScreen()),
     GoRoute(path: '/adhan', builder: (_, __) => const AdhanSettingsScreen()),
+    GoRoute(
+      path: '/adhan-player',
+      builder: (_, st) => AdhanPlayerScreen(
+        initialAdhanId: st.uri.queryParameters['id'],
+        initialTitle: st.uri.queryParameters['title'],
+      ),
+    ),
     GoRoute(path: '/qibla', builder: (_, __) => const QiblaScreen()),
     GoRoute(path: '/hadith', builder: (_, __) => const HadithLibraryScreen()),
     GoRoute(path: '/dua', builder: (_, __) => const DuaAzkarScreen()),

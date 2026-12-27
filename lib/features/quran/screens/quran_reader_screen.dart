@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/services/audio_controller.dart';
 import '../../../core/services/content_repository.dart';
@@ -29,6 +30,11 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   bool _showTafsir = false;
   late String _activeEdition;
   late bool _showTranslit;
+  int? _playingAyahIdx;
+  bool _continuous = true;
+  List<QuranAyah> _cachedAyahs = [];
+  SurahMeta? _cachedMeta;
+  final ScrollController _scrollCtrl = ScrollController();
   Future<Map<String, dynamic>>? _loader;
 
   @override
@@ -46,6 +52,23 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant QuranReaderScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.surahNumber != widget.surahNumber) {
+      setState(() {
+        _playingAyahIdx = null;
+        _loader = _loadSurah();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
   Future<Map<String, dynamic>> _loadSurah() async {
     final repo = ContentRepository.instance;
     final surahs = await repo.getSurahs();
@@ -58,6 +81,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final tr = await repo.getSurahTranslation('tr', widget.surahNumber);
     final tafsirEn = await repo.getSurahTafsir('en', widget.surahNumber);
     final tafsirAr = await repo.getSurahTafsir('ar', widget.surahNumber);
+    _cachedAyahs = ayahs;
+    _cachedMeta = meta;
     return {
       'meta': meta,
       'ayahs': ayahs,
@@ -69,6 +94,26 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
       'tafsirEn': tafsirEn,
       'tafsirAr': tafsirAr,
     };
+  }
+
+  void _playAyahIndex(int idx) {
+    if (_cachedAyahs.isEmpty || _cachedMeta == null) return;
+    final safeIdx = idx.clamp(0, _cachedAyahs.length - 1);
+    final ayah = _cachedAyahs[safeIdx];
+    final audio = ref.read(audioControllerProvider);
+    final ctrl = ref.read(audioControllerProvider.notifier);
+    setState(() => _playingAyahIdx = safeIdx);
+    final url = 'https://cdn.islamic.network/quran/audio/128/${audio.reciterId}/${ayah.globalNumber}.mp3';
+    ctrl.play(
+      url: url,
+      title: '${_cachedMeta!.englishName} ${ayah.surah}:${ayah.numberInSurah}',
+      subtitle: ctrl.reciterName(),
+    );
+    // Smooth scroll toward active verse
+    if (_scrollCtrl.hasClients) {
+      final est = (safeIdx * 230.0).clamp(0.0, _scrollCtrl.position.maxScrollExtent);
+      _scrollCtrl.animateTo(est, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+    }
   }
 
   void _pickReciter() {
@@ -102,27 +147,37 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final audio = ref.watch(audioControllerProvider);
     final audioCtrl = ref.read(audioControllerProvider.notifier);
 
+    // Auto-advance to next verse continuously when audio completes!
+    ref.listen<AudioPlaybackState>(audioControllerProvider, (prev, next) {
+      if (prev?.status != 'completed' && next.status == 'completed' && _continuous && _playingAyahIdx != null) {
+        if (_playingAyahIdx! + 1 < _cachedAyahs.length) {
+          _playAyahIndex(_playingAyahIdx! + 1);
+        } else {
+          setState(() => _playingAyahIdx = null);
+        }
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Surah ${widget.surahNumber}'),
         actions: [
+          if (widget.surahNumber > 1)
+            IconButton(
+              tooltip: 'Previous Surah',
+              icon: const Icon(Icons.skip_previous_rounded),
+              onPressed: () => context.pushReplacement('/quran/read/${widget.surahNumber - 1}'),
+            ),
+          if (widget.surahNumber < 114)
+            IconButton(
+              tooltip: 'Next Surah',
+              icon: const Icon(Icons.skip_next_rounded),
+              onPressed: () => context.pushReplacement('/quran/read/${widget.surahNumber + 1}'),
+            ),
           IconButton(
             tooltip: 'Choose Reciter',
             icon: const Icon(Icons.record_voice_over_outlined),
             onPressed: _pickReciter,
-          ),
-          IconButton(
-            tooltip: 'Play Surah (${audioCtrl.reciterName()})',
-            icon: const Icon(Icons.play_circle_outline),
-            onPressed: () {
-              final url =
-                  'https://cdn.islamic.network/quran/audio-surah/128/${audio.reciterId}/${widget.surahNumber}.mp3';
-              audioCtrl.play(
-                url: url,
-                title: 'Surah ${widget.surahNumber}',
-                subtitle: audioCtrl.reciterName(),
-              );
-            },
           ),
           IconButton(
             tooltip: 'Reader Options',
@@ -144,7 +199,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     const Icon(Icons.error_outline, size: 48, color: SalahColors.errorRose),
                     const SizedBox(height: 12),
                     Text('Could not load Surah ${widget.surahNumber}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
                     Text('${snap.error}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 12),
                     ElevatedButton(onPressed: () => setState(() => _loader = _loadSurah()), child: const Text('Retry')),
@@ -169,7 +223,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
 
           return Column(
             children: [
-              // Reciter & Tafsir quick bar
+              // Clean toolbar
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -182,29 +236,30 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     ),
                     const SizedBox(width: 6),
                     FilterChip(
-                      label: const Text('Inline Tafsir', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('Tafsir', style: TextStyle(fontSize: 11.5)),
                       selected: _showTafsir,
                       onSelected: (v) => setState(() => _showTafsir = v),
                     ),
                     const SizedBox(width: 6),
                     FilterChip(
-                      label: const Text('Transliteration', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('Translit', style: TextStyle(fontSize: 11.5)),
                       selected: _showTranslit,
                       onSelected: (v) => setState(() => _showTranslit = v),
                     ),
                     const SizedBox(width: 6),
                     FilterChip(
-                      label: const Text('4 Languages', style: TextStyle(fontSize: 11.5)),
-                      selected: _showMulti,
-                      onSelected: (v) => setState(() => _showMulti = v),
+                      label: const Text('Continuous', style: TextStyle(fontSize: 11.5)),
+                      selected: _continuous,
+                      onSelected: (v) => setState(() => _continuous = v),
                     ),
                   ],
                 ),
               ),
               Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
-                  itemCount: ayahs.length + 1,
+                  controller: _scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                  itemCount: ayahs.length + 2,
                   itemBuilder: (ctx, idx) {
                     if (idx == 0) {
                       return Container(
@@ -220,7 +275,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                             ArabicText(meta.nameAr, size: 32, color: SalahColors.champagneGold, textAlign: TextAlign.center),
                             Text('${meta.englishName} — ${meta.englishNameTranslation}',
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
-                            Text('${meta.revelationType} • ${meta.numberOfAyahs} Ayahs • Full Offline + Tafsir',
+                            Text('${meta.revelationType} • ${meta.numberOfAyahs} Ayahs',
                                 style: const TextStyle(color: Color(0xCCFAF9F5), fontSize: 12)),
                             if (meta.number != 1 && meta.number != 9) ...[
                               const SizedBox(height: 10),
@@ -230,9 +285,37 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         ),
                       );
                     }
+                    // Bottom Next/Prev Surah navigation row
+                    if (idx == ayahs.length + 1) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Row(
+                          children: [
+                            if (widget.surahNumber > 1)
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => context.pushReplacement('/quran/read/${widget.surahNumber - 1}'),
+                                  icon: const Icon(Icons.arrow_back),
+                                  label: Text('Surah ${widget.surahNumber - 1}'),
+                                ),
+                              ),
+                            if (widget.surahNumber > 1 && widget.surahNumber < 114) const SizedBox(width: 10),
+                            if (widget.surahNumber < 114)
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => context.pushReplacement('/quran/read/${widget.surahNumber + 1}'),
+                                  icon: const Icon(Icons.arrow_forward),
+                                  label: Text('Next: Surah ${widget.surahNumber + 1}'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
 
                     final i = idx - 1;
                     final a = ayahs[i];
+                    final isActive = _playingAyahIdx == i;
                     final primaryTrans = i < transMap[_activeEdition]!.length ? transMap[_activeEdition]![i] : '';
                     final tText = _activeEdition == 'ar'
                         ? (i < tafsirAr.length ? tafsirAr[i] : '')
@@ -241,130 +324,197 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: SalahColors.champagneGold.withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(99),
+                        color: isActive ? SalahColors.champagneGold.withValues(alpha: 0.16) : null,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: isActive ? SalahColors.champagneGold : Theme.of(context).dividerColor,
+                            width: isActive ? 2.2 : 1,
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _playAyahIndex(i),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: isActive ? SalahColors.champagneGold : SalahColors.champagneGold.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        isActive ? 'PLAYING ${meta.number}:${a.numberInSurah}' : '${meta.number}:${a.numberInSurah} • Juz ${a.juz}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: isActive ? SalahColors.deepEmerald : null,
+                                        ),
+                                      ),
                                     ),
-                                    child: Text('${meta.number}:${a.numberInSurah} • Juz ${a.juz}',
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                    const Spacer(),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.bookmark_add_outlined, size: 19),
+                                      onPressed: () async {
+                                        await LocalDb.instance.upsert('bookmarks', {
+                                          'id': 'quran_${meta.number}_${a.numberInSurah}',
+                                          'kind': 'quran',
+                                          'ref_id': '${meta.number}:${a.numberInSurah}',
+                                          'title': '${meta.englishName} (${meta.number}:${a.numberInSurah})',
+                                          'snippet': primaryTrans.length > 140 ? '${primaryTrans.substring(0, 140)}...' : primaryTrans,
+                                          'created_at': DateTime.now().millisecondsSinceEpoch,
+                                        });
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Bookmarked ${meta.number}:${a.numberInSurah}')),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.copy, size: 17),
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(text: '${a.arabic}\n$primaryTrans (${meta.number}:${a.numberInSurah})'));
+                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied verse')));
+                                      },
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.share_outlined, size: 19),
+                                      onPressed: () => Share.share(
+                                        '${a.arabic}\n\n$primaryTrans\n\n— Holy Quran ${meta.number}:${a.numberInSurah} (${meta.englishName})',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                ArabicText(a.arabic, size: _arabicSize),
+                                if (_showTranslit && i < translit.length) ...[
+                                  const SizedBox(height: 8),
+                                  Text(translit[i], style: TextStyle(fontStyle: FontStyle.italic, fontSize: 13.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
+                                ],
+                                const SizedBox(height: 10),
+                                if (_showMulti)
+                                  ...['en', 'hi', 'ur', 'bn'].map((code) => Padding(
+                                        padding: const EdgeInsets.only(bottom: 8),
+                                        child: Column(
+                                          crossAxisAlignment: code == 'ur' ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                          children: [
+                                            Text(code.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: SalahColors.champagneGold)),
+                                            Directionality(
+                                              textDirection: code == 'ur' ? TextDirection.rtl : TextDirection.ltr,
+                                              child: Text(i < transMap[code]!.length ? transMap[code]![i] : '', style: TextStyle(fontSize: 14.5, height: code == 'ur' ? 2.0 : 1.55)),
+                                            ),
+                                          ],
+                                        ),
+                                      ))
+                                else
+                                  Directionality(
+                                    textDirection: _activeEdition == 'ur' ? TextDirection.rtl : TextDirection.ltr,
+                                    child: Text(primaryTrans, style: TextStyle(fontSize: 15, height: _activeEdition == 'ur' ? 2.05 : 1.6)),
                                   ),
-                                  const Spacer(),
-                                  // Per-verse Play Button!
-                                  IconButton(
-                                    tooltip: 'Play Ayah ${meta.number}:${a.numberInSurah}',
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.play_arrow_rounded, color: SalahColors.champagneGold, size: 22),
-                                    onPressed: () {
-                                      final url =
-                                          'https://cdn.islamic.network/quran/audio/128/${audio.reciterId}/${a.globalNumber}.mp3';
-                                      audioCtrl.play(
-                                        url: url,
-                                        title: '${meta.englishName} ${meta.number}:${a.numberInSurah}',
-                                        subtitle: audioCtrl.reciterName(),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.bookmark_add_outlined, size: 19),
-                                    onPressed: () async {
-                                      await LocalDb.instance.upsert('bookmarks', {
-                                        'id': 'quran_${meta.number}_${a.numberInSurah}',
-                                        'kind': 'quran',
-                                        'ref_id': '${meta.number}:${a.numberInSurah}',
-                                        'title': '${meta.englishName} (${meta.number}:${a.numberInSurah})',
-                                        'snippet': primaryTrans.length > 140 ? '${primaryTrans.substring(0, 140)}...' : primaryTrans,
-                                        'created_at': DateTime.now().millisecondsSinceEpoch,
-                                      });
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Bookmarked ${meta.number}:${a.numberInSurah}')),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.share_outlined, size: 19),
-                                    onPressed: () => Share.share(
-                                      '${a.arabic}\n\n$primaryTrans\n\n— Holy Quran ${meta.number}:${a.numberInSurah} (${meta.englishName})',
+                                if (_showTafsir && tText.isNotEmpty) ...[
+                                  const Divider(height: 16),
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: SalahColors.champagneGold.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('TAFSIR', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: SalahColors.champagneGold)),
+                                        const SizedBox(height: 4),
+                                        Text(tText, style: const TextStyle(fontSize: 13.5, height: 1.55)),
+                                      ],
                                     ),
                                   ),
                                 ],
-                              ),
-                              const SizedBox(height: 10),
-                              ArabicText(a.arabic, size: _arabicSize),
-                              if (_showTranslit && i < translit.length) ...[
-                                const SizedBox(height: 8),
-                                Text(translit[i], style: TextStyle(fontStyle: FontStyle.italic, fontSize: 13.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
                               ],
-                              const SizedBox(height: 10),
-                              if (_showMulti)
-                                ...['en', 'hi', 'ur', 'bn'].map((code) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Column(
-                                        crossAxisAlignment: code == 'ur' ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                                        children: [
-                                          Text(code.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: SalahColors.champagneGold)),
-                                          Directionality(
-                                            textDirection: code == 'ur' ? TextDirection.rtl : TextDirection.ltr,
-                                            child: Text(
-                                              i < transMap[code]!.length ? transMap[code]![i] : '',
-                                              style: TextStyle(fontSize: 14.5, height: code == 'ur' ? 2.0 : 1.55),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ))
-                              else
-                                Directionality(
-                                  textDirection: _activeEdition == 'ur' ? TextDirection.rtl : TextDirection.ltr,
-                                  child: Text(primaryTrans, style: TextStyle(fontSize: 15, height: _activeEdition == 'ur' ? 2.05 : 1.6)),
-                                ),
-                              if (_showTafsir && tText.isNotEmpty) ...[
-                                const Divider(height: 18),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: SalahColors.champagneGold.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('TAFSIR (AL-MUKHTASAR)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: SalahColors.champagneGold)),
-                                      const SizedBox(height: 4),
-                                      Text(tText, style: const TextStyle(fontSize: 13.5, height: 1.55)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                  icon: const Icon(Icons.copy, size: 14),
-                                  label: const Text('Copy', style: TextStyle(fontSize: 11)),
-                                  onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: '${a.arabic}\n$primaryTrans (${meta.number}:${a.numberInSurah})'));
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied verse')));
-                                  },
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     );
                   },
+                ),
+              ),
+
+              // ALWAYS-VISIBLE STICKY BOTTOM AUDIO PLAYER BAR INSIDE QURAN READER!
+              SafeArea(
+                top: false,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: SalahColors.deepEmerald,
+                    border: Border(top: BorderSide(color: SalahColors.champagneGold.withValues(alpha: 0.6), width: 1.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _playingAyahIdx != null
+                                  ? 'Ayah ${meta.number}:${_playingAyahIdx! + 1} / ${ayahs.length}'
+                                  : 'Tap Play to recite ${meta.englishName}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              audio.error.isNotEmpty
+                                  ? audio.error
+                                  : '${audioCtrl.reciterName()} • ${_continuous ? "Continuous" : "Single"}',
+                              style: TextStyle(color: audio.error.isNotEmpty ? Colors.orangeAccent : SalahColors.softGold, fontSize: 11),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        color: Colors.white,
+                        icon: const Icon(Icons.skip_previous_rounded),
+                        onPressed: () => _playAyahIndex((_playingAyahIdx ?? 0) - 1),
+                      ),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(backgroundColor: SalahColors.champagneGold),
+                        color: SalahColors.deepEmerald,
+                        icon: Icon(audio.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                        onPressed: () {
+                          if (_playingAyahIdx == null) {
+                            _playAyahIndex(0);
+                          } else {
+                            audioCtrl.togglePlayPause();
+                          }
+                        },
+                      ),
+                      IconButton(
+                        color: Colors.white,
+                        icon: const Icon(Icons.skip_next_rounded),
+                        onPressed: () => _playAyahIndex((_playingAyahIdx ?? -1) + 1),
+                      ),
+                      IconButton(
+                        color: Colors.white70,
+                        icon: const Icon(Icons.stop_rounded),
+                        onPressed: () {
+                          audioCtrl.stop();
+                          setState(() => _playingAyahIdx = null);
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -398,6 +548,14 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                           },
                         ))
                     .toList(),
+              ),
+              SwitchListTile(
+                value: _showMulti,
+                title: const Text('Compare All 4 Languages'),
+                onChanged: (v) {
+                  setState(() => _showMulti = v);
+                  setModal(() {});
+                },
               ),
               Row(
                 children: [

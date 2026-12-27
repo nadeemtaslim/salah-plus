@@ -12,18 +12,17 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n(ref.watch(settingsProvider).appLanguage);
     final entries = [
-      (Icons.search, 'Unified Islamic Search', 'Quran, Hadith, Duas & 99 Names offline', '/search'),
-      (Icons.auto_awesome_outlined, 'Ask Salah Plus', 'Source-grounded knowledge assistant', '/ask'),
-      (Icons.bookmark_outline, 'Bookmarks & Notes', 'Saved ayahs, hadiths & private notes', '/bookmarks'),
-      (Icons.download_outlined, 'Download Manager', 'Offline content packs & verification', '/downloads'),
+      (Icons.search, 'Unified Islamic Search', 'Quran, Hadith, Duas & 99 Names', '/search'),
+      (Icons.auto_awesome_outlined, 'Ask Salah Plus', 'Verified Islamic knowledge assistant', '/ask'),
+      (Icons.bookmark_outline, 'Quick Bookmarks & Notes', 'Saved ayahs, duas, prayers & notes', '/bookmarks'),
+      (Icons.play_circle_outline, 'Adhan Visual Experience', '5-scene Makkah & Madinah Adhan player', '/adhan-player'),
+      (Icons.notifications_active_outlined, 'Adhan & Daily Hadith Alerts', '8 Adhan voices, custom MP3 & health', '/adhan'),
       (Icons.palette_outlined, 'Appearance & Themes', '7 luxury themes, dynamic bg & accessibility', '/settings/appearance'),
       (Icons.language, 'Languages & Reading', 'EN, HI, AR, UR, BN + transliteration', '/settings/language'),
-      (Icons.notifications_active_outlined, 'Adhan & Notification Health', 'Exact alarms, test Adhan & battery tips', '/adhan'),
       (Icons.widgets_outlined, 'Home Screen Widgets', 'Sync Android widget cards', '/settings/widgets'),
       (Icons.privacy_tip_outlined, 'Privacy & Backup', 'Zero trackers, export & wipe data', '/settings/privacy'),
-      (Icons.verified_outlined, 'Religious Sources & Licenses', 'Provenance register & SHA-256 hashes', '/settings/sources'),
-      (Icons.flag_outlined, 'Report Incorrect Info', 'Help keep schedules & texts accurate', '/settings/about'),
-      (Icons.info_outline, 'About Salah Plus', 'Free Forever mission & credits', '/settings/about'),
+      (Icons.verified_outlined, 'Religious Sources & Licenses', 'Provenance register & attributions', '/settings/sources'),
+      (Icons.info_outline, 'About & Credits', 'By Haji Nadeem Taslim • Check Updates', '/settings/about'),
     ];
 
     return Scaffold(

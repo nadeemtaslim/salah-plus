@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "title": "SALAH PLUS v2.0.0 — Complete Offline Edition",
-  "notes": "Fixed Quran & Hadith offline loading, full 9-book Hadith library, 114-surah Tafsir, 290 Duas, offline Adhan MP3s + custom picker, persistent Mini-Player, True-North Qibla compass, full Hijri Calendar, illustrated Wudu & Namaz, Arabic/Urdu Academy, Wazifa, Naat & Meditation, Wakiya, and Daily Hadith notifications.",
+  "version": "3.0.0",
+  "title": "SALAH PLUS v3.0.0 — Complete Audio & Interactive Edition",
+  "notes": "5-scene Adhan visual player, 8 Adhan voices, built-in 99 Names & Naats & Dhikr meditation audio, tap-to-hear Arabic & Urdu Academy, sticky continuous Quran reader player with active verse highlighting & Next Surah navigation, fixed Salah mode chips, Quick Bookmarks button on Home, complete Wudu/Namaz tutorial with color-coded Rakat chart & audio walkthrough, 31-story Islamic History encyclopedia, easy Zakat & Fitrah wizard, Hadith Duas with transliteration, and Download Manager removed.",
   "download_url": "https://github.com/nadeemtaslim/salah-plus/releases/latest"
 }

@@ -41,6 +41,59 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
         title: const Text('Complete Hadith Library'),
         actions: [
           IconButton(
+            tooltip: 'Duas from Hadith (with Transliteration)',
+            icon: const Icon(Icons.record_voice_over_outlined),
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (ctx) => DraggableScrollableSheet(
+                  expand: false,
+                  initialChildSize: 0.72,
+                  builder: (ctx, sc) => ListView(
+                    controller: sc,
+                    padding: const EdgeInsets.all(16),
+                    children: const [
+                      Text('Hadith Duas with Transliteration', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      SizedBox(height: 6),
+                      Text('Read Arabic effortlessly using English pronunciation helpers:', style: TextStyle(fontSize: 12.5)),
+                      SizedBox(height: 12),
+                      Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Sayyidul Istighfar (Bukhari 6306)', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ArabicText('ٱللَّٰهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ خَلَقْتَنِي وَأَنَا عَبْدُكَ', size: 20),
+                        Text('Allahumma Anta Rabbi la ilaha illa Anta, khalaqtani wa ana abduka, wa ana ala ahdika wa wa\'dika mastata\'tu...', style: TextStyle(fontStyle: FontStyle.italic, color: SalahColors.champagneGold)),
+                      ]))),
+                      SizedBox(height: 8),
+                      Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Dua After Adhan (Bukhari 614)', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ArabicText('ٱللَّٰهُمَّ رَبَّ هَٰذِهِ ٱلدَّعْوَةِ ٱلتَّامَّةِ وَٱلصَّلَاةِ ٱلْقَائِمَةِ', size: 20),
+                        Text('Allahumma Rabba hadhihid-da\'watit-tammah was-salatil-qa\'imah, ati Muhammadanil-wasilata wal-fadilah...', style: TextStyle(fontStyle: FontStyle.italic, color: SalahColors.champagneGold)),
+                      ]))),
+                      SizedBox(height: 8),
+                      Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Before Sleeping (Bukhari 6324)', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ArabicText('بِٱسْمِكَ ٱللَّٰهُمَّ أَمُوتُ وَأَحْيَا', size: 20),
+                        Text('Bismika Allahumma amutu wa ahya — In Your name, O Allah, I die and I live.', style: TextStyle(fontStyle: FontStyle.italic, color: SalahColors.champagneGold)),
+                      ]))),
+                      SizedBox(height: 8),
+                      Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Entering the Mosque (Muslim 713)', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ArabicText('ٱللَّٰهُمَّ ٱفْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', size: 20),
+                        Text('Allahumma-ftah li abwaba rahmatik — O Allah, open for me the doors of Your mercy.', style: TextStyle(fontStyle: FontStyle.italic, color: SalahColors.champagneGold)),
+                      ]))),
+                      SizedBox(height: 8),
+                      Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Anxiety & Grief (Bukhari 6369)', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ArabicText('ٱللَّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ ٱلْهَمِّ وَٱلْحَزَنِ', size: 20),
+                        Text('Allahumma inni a\'udhu bika minal-hammi wal-hazan, wal-ajzi wal-kasal...', style: TextStyle(fontStyle: FontStyle.italic, color: SalahColors.champagneGold)),
+                      ]))),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'Toggle Arabic',
             icon: Icon(_showArabic ? Icons.translate : Icons.text_fields),
             onPressed: () => setState(() => _showArabic = !_showArabic),

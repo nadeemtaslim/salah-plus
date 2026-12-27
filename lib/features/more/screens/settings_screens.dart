@@ -160,6 +160,45 @@ class _BookmarksNotesScreenState extends State<BookmarksNotesScreen> {
           title: const Text('Bookmarks & Private Notes'),
           bottom: const TabBar(tabs: [Tab(text: 'Bookmarks'), Tab(text: 'Notes')]),
         ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: SalahColors.royalEmerald,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          label: const Text('Quick Save'),
+          onPressed: () async {
+            final tCtrl = TextEditingController();
+            final bCtrl = TextEditingController();
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Quick Save Verse / Dua / Prayer'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: tCtrl, decoration: const InputDecoration(labelText: 'Title (e.g., My Morning Dua)')),
+                    const SizedBox(height: 8),
+                    TextField(controller: bCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Arabic / Transliteration / Note')),
+                  ],
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                  ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+                ],
+              ),
+            );
+            if (ok == true && tCtrl.text.trim().isNotEmpty) {
+              await LocalDb.instance.upsert('bookmarks', {
+                'id': 'custom_${DateTime.now().millisecondsSinceEpoch}',
+                'kind': 'custom',
+                'ref_id': 'Personal',
+                'title': tCtrl.text.trim(),
+                'snippet': bCtrl.text.trim(),
+                'created_at': DateTime.now().millisecondsSinceEpoch,
+              });
+              _load();
+            }
+          },
+        ),
         body: TabBarView(
           children: [
             _bookmarks.isEmpty
@@ -373,19 +412,20 @@ class AboutScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 2.0.0+2\n'
+                'Version: 3.0.0+3\n'
                 'Package: com.salahplus.app\n'
                 'Creator & Maintainer: Haji Nadeem Taslim\n'
                 'Main Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
                 'Strict Free Forever Policy:\n'
                 '• No Subscriptions  • No IAP  • No Ads\n'
                 '• No Mandatory Login  • No Data Selling\n\n'
-                'Offline Library Included:\n'
-                '• Complete Holy Quran (114 Surahs / 6,236 Ayahs)\n'
+                'Complete Offline Edition:\n'
+                '• Holy Quran (114 Surahs / 6,236 Ayahs)\n'
                 '• 3 Complete 114-Surah Tafsirs (EN, AR, UR)\n'
                 '• 9 Complete Hadith Books (36,472+ Hadiths)\n'
                 '• 290 Duas (Quranic + Complete Hisnul Muslim)\n'
-                '• 4 Offline Adhan MP3 Recordings + Mobile MP3 Picker',
+                '• 8 Adhan Voices + 5-Scene Adhan Player\n'
+                '• Soothing 99 Names, Dhikr, Naats & 37 Letter Voices',
                 style: const TextStyle(height: 1.6),
               ),
             ),

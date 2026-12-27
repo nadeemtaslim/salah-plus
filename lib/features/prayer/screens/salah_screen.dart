@@ -274,11 +274,27 @@ class SalahScreen extends ConsumerWidget {
   Widget _modeChip(WidgetRef ref, String current, String mode, String label) {
     final active = current == mode;
     return ChoiceChip(
-      label: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: active ? SalahColors.deepEmerald : Colors.white)),
+      showCheckmark: active,
+      checkmarkColor: SalahColors.deepEmerald,
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: active ? SalahColors.deepEmerald : SalahColors.ivoryWhite,
+        ),
+      ),
       selected: active,
       selectedColor: SalahColors.champagneGold,
-      backgroundColor: Colors.white.withValues(alpha: 0.08),
-      side: BorderSide(color: active ? SalahColors.champagneGold : Colors.white24),
+      backgroundColor: const Color(0xFF0A4D3C),
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return SalahColors.champagneGold;
+        return const Color(0xFF0B4F3E);
+      }),
+      side: BorderSide(
+        color: active ? SalahColors.champagneGold : SalahColors.champagneGold.withValues(alpha: 0.45),
+        width: 1.2,
+      ),
       onSelected: (_) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(prayerMode: mode)),
     );
   }

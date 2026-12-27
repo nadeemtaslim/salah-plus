@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/services/audio_controller.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/services/native_bridge.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../core/theme/salah_colors.dart';
@@ -19,12 +19,17 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
   NotificationHealth? _health;
   bool _silentMode = false;
 
+  // Clean names — NO "Offline MP3" labels!
   static const _adhans = [
-    ('adhan_makkah', 'Masjid Al-Haram Style (Offline MP3)', 'Bundled offline • Plays at local prayer time'),
-    ('adhan_madinah', 'Masjid An-Nabawi Style (Offline MP3)', 'Bundled offline • Plays at local prayer time'),
-    ('adhan_fajr', 'Fajr Special Adhan (Offline MP3)', 'Includes As-salatu khayrun min an-nawm'),
-    ('adhan_short', 'Short Adhan Call (Offline MP3)', 'Compact tone bundled offline'),
-    ('silent', 'Silent Notification Only', 'Visual notification + optional vibration'),
+    ('adhan_makkah', 'Masjid Al-Haram, Makkah', 'Reverent Makkah call to prayer'),
+    ('adhan_madinah', 'Masjid An-Nabawi, Madinah', 'Peaceful Madinah call to prayer'),
+    ('adhan_fajr', 'Fajr Dawn Adhan', 'Includes As-salatu khayrun min an-nawm'),
+    ('adhan_short', 'Melodious Short Adhan', 'Gentle concise reminder'),
+    ('adhan_aqsa', 'Masjid Al-Aqsa', 'Traditional Jerusalem melody'),
+    ('adhan_egypt', 'Egyptian Classic', 'Heartfelt Cairo maqam recitation'),
+    ('adhan_turkey', 'Turkish Maqam', 'Classical Ottoman minaret style'),
+    ('adhan_haram', 'Haramain Echo', 'Deep resonant mosque call'),
+    ('silent', 'Silent Notification Only', 'Visual alert + optional vibration'),
   ];
 
   @override
@@ -43,11 +48,10 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
     final s = ref.watch(settingsProvider);
     final rows = ref.watch(todayResolvedProvider);
     final hijri = PrayerCalculator.toHijri(DateTime.now(), offsetDays: s.hijriOffsetDays);
-    final audioCtrl = ref.read(audioControllerProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Adhan Audio & Alerts'),
+        title: const Text('Adhan & Alerts'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _refreshHealth),
         ],
@@ -55,7 +59,7 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Notification Health Card
+          // Health Diagnostics
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -84,7 +88,7 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                     _diagRow('DND Access (Mosque Silent Mode)', _health!.dndAccessGranted, NativeBridge.openDndSettings),
                     const Divider(height: 16),
                     Text(
-                      'Device: ${_health!.manufacturer} ${_health!.model} (SDK ${_health!.sdkInt}) • Scheduled alarms: ${_health!.scheduledAlarmCount}',
+                      'Device: ${_health!.manufacturer} ${_health!.model} • Scheduled alerts: ${_health!.scheduledAlarmCount}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ] else
@@ -94,38 +98,27 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final url = s.resolvedAdhanUrl.isEmpty ? 'raw://adhan_makkah' : s.resolvedAdhanUrl;
-                            final ok = await NativeBridge.testAdhan(
-                              title: 'SALAH PLUS • Test Adhan',
-                              body: 'Playing selected Adhan for ${s.cityName}.',
-                              audioUrl: url,
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(ok ? 'Test Adhan notification & audio fired!' : 'Requires Android device.')),
-                              );
-                            }
+                          onPressed: () {
+                            final id = s.selectedAdhan == 'silent' ? 'adhan_makkah' : s.selectedAdhan;
+                            context.push('/adhan-player?id=$id&title=Adhan%20Experience');
                           },
-                          icon: const Icon(Icons.volume_up_outlined),
-                          label: const Text('TEST ADHAN'),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('PLAY 5-SCENE ADHAN'),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            await syncAlarmsAndWidgets(rows: rows, settings: s, hijri: hijri);
-                            await _refreshHealth();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Scheduled exact Adhan + Daily Hadith alerts!')),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.alarm_add_outlined),
-                          label: const Text('Reschedule'),
-                        ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await syncAlarmsAndWidgets(rows: rows, settings: s, hijri: hijri);
+                          await _refreshHealth();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Scheduled all prayer & Daily Hadith alerts!')),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.alarm_add_outlined),
+                        label: const Text('Sync'),
                       ),
                     ],
                   ),
@@ -135,10 +128,9 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
           ),
 
           const SizedBox(height: 16),
-          SectionHeader(title: 'Offline Adhan Audio Selector (Preview & Play)'),
+          const SectionHeader(title: 'Choose Your Adhan Voice (8 Voices)'),
           const SizedBox(height: 8),
           ..._adhans.map((a) {
-            final selected = s.selectedAdhan == a.$1;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
@@ -153,31 +145,21 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                       }
                     },
                   ),
-                  title: Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                  title: Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   subtitle: Text(a.$3, style: Theme.of(context).textTheme.bodySmall),
                   trailing: a.$1 == 'silent'
                       ? null
                       : IconButton(
-                          tooltip: 'Preview Adhan',
-                          icon: Icon(
-                            selected ? Icons.play_circle_fill_rounded : Icons.play_circle_outline,
-                            color: SalahColors.champagneGold,
-                            size: 30,
-                          ),
-                          onPressed: () {
-                            audioCtrl.play(
-                              url: 'raw://${a.$1}',
-                              title: a.$2,
-                              subtitle: 'Offline Adhan Preview',
-                            );
-                          },
+                          tooltip: 'Play with 5 rotating scenes',
+                          icon: const Icon(Icons.play_circle_fill_rounded, color: SalahColors.champagneGold, size: 32),
+                          onPressed: () => context.push('/adhan-player?id=${a.$1}&title=${Uri.encodeComponent(a.$2)}'),
                         ),
                 ),
               ),
             );
           }),
 
-          // Custom Mobile MP3 / Audio Picker
+          // Custom Mobile MP3 Picker
           Card(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
@@ -188,56 +170,42 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
             ),
             child: ListTile(
               leading: const Icon(Icons.audio_file_outlined, color: SalahColors.champagneGold, size: 28),
-              title: const Text('Pick Custom MP3 / Audio from Mobile', style: TextStyle(fontWeight: FontWeight.w700)),
+              title: const Text('Pick Custom Audio from Phone', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(
-                s.customAdhanName != null ? 'Selected: ${s.customAdhanName}' : 'Choose any MP3, M4A, or WAV file on your phone for Adhan',
+                s.customAdhanName != null ? 'Selected: ${s.customAdhanName}' : 'Choose any audio file stored on your device',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (s.customAdhanUri != null)
-                    IconButton(
-                      icon: const Icon(Icons.play_arrow_rounded, color: SalahColors.champagneGold),
-                      onPressed: () => audioCtrl.play(
-                        url: s.customAdhanUri!,
-                        title: s.customAdhanName ?? 'Custom Adhan',
-                        subtitle: 'Mobile Audio File',
-                      ),
-                    ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final picked = await NativeBridge.pickAudioFile();
-                      if (picked != null) {
-                        await ref.read(settingsProvider.notifier).update((c) => c.copyWith(
-                              selectedAdhan: 'custom',
-                              customAdhanUri: picked.uri,
-                              customAdhanName: picked.name,
-                            ));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Selected "${picked.name}" for Adhan!')),
-                          );
-                        }
-                      }
-                    },
-                    child: const Text('Browse'),
-                  ),
-                ],
+              trailing: ElevatedButton(
+                onPressed: () async {
+                  final picked = await NativeBridge.pickAudioFile();
+                  if (picked != null) {
+                    await ref.read(settingsProvider.notifier).update((c) => c.copyWith(
+                          selectedAdhan: 'custom',
+                          customAdhanUri: picked.uri,
+                          customAdhanName: picked.name,
+                        ));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Selected "${picked.name}"')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Browse'),
               ),
             ),
           ),
 
           const SizedBox(height: 16),
-          SectionHeader(title: 'Daily Motivational Hadith Notification'),
+          const SectionHeader(title: 'Daily Motivational Hadith Alert'),
           const SizedBox(height: 8),
           Card(
             child: Column(
               children: [
                 SwitchListTile(
                   value: s.dailyHadithEnabled,
-                  title: const Text('Daily Hadith of the Day Alert', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Every morning at ${s.dailyHadithHour}:00'),
+                  title: const Text('Hadith of the Day Notification', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Every day at ${s.dailyHadithHour}:00'),
                   onChanged: (v) async {
                     await ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyHadithEnabled: v));
                     await syncAlarmsAndWidgets(rows: rows, settings: ref.read(settingsProvider), hijri: hijri);
@@ -247,14 +215,13 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      const Text('Notification Hour:'),
+                      const Text('Alert Hour:'),
                       Expanded(
                         child: Slider(
                           value: s.dailyHadithHour.toDouble(),
                           min: 5,
                           max: 21,
                           divisions: 16,
-                          label: '${s.dailyHadithHour}:00',
                           onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyHadithHour: v.round())),
                         ),
                       ),
@@ -266,20 +233,18 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           SwitchListTile(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Theme.of(context).dividerColor)),
             value: _silentMode,
             title: const Text('Mosque Silent Mode (DND)', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Toggle Priority DND and restore your previous setting after prayer.'),
+            subtitle: const Text('Toggle Priority DND and restore afterwards.'),
             onChanged: (v) async {
               final ok = await NativeBridge.setMosqueSilentMode(v);
               if (ok) {
                 setState(() => _silentMode = v);
               } else if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Grant DND access above first.')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Grant DND access above first.')));
               }
             },
           ),

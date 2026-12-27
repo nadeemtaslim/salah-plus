@@ -170,6 +170,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Quick Bookmarks',
+                  icon: const Icon(Icons.bookmark_rounded, color: SalahColors.champagneGold),
+                  onPressed: () => context.push('/bookmarks'),
+                ),
+                IconButton(
                   tooltip: 'Unified Search',
                   icon: const Icon(Icons.search),
                   onPressed: () => context.push('/search'),
