@@ -10,6 +10,7 @@ import 'features/home/screens/onboarding_screen.dart';
 import 'features/home/screens/splash_screen.dart';
 import 'features/library/screens/asma_ul_husna_screen.dart';
 import 'features/library/screens/dua_azkar_screen.dart';
+import 'features/library/screens/explore_islamic_hub_screen.dart';
 import 'features/library/screens/hadith_library_screen.dart';
 import 'features/library/screens/hajj_umrah_screen.dart';
 import 'features/library/screens/islamic_learning_screen.dart';
@@ -42,6 +43,7 @@ import 'features/quran/screens/quran_audio_screen.dart';
 import 'features/quran/screens/quran_hifz_screen.dart';
 import 'features/quran/screens/quran_home_screen.dart';
 import 'features/quran/screens/quran_reader_screen.dart';
+import 'features/quran/screens/surah_stories_screen.dart';
 import 'features/quran/screens/tafsir_taskhir_screen.dart';
 import 'shared/widgets/main_shell.dart';
 
@@ -77,6 +79,7 @@ final appRouter = GoRouter(
         initialAyah: int.tryParse(st.uri.queryParameters['ayah'] ?? '1') ?? 1,
       ),
     ),
+    GoRoute(path: '/surah-stories', builder: (_, __) => const SurahStoriesScreen()),
     GoRoute(path: '/tafsir', builder: (_, __) => const TafsirTaskhirScreen()),
     GoRoute(path: '/quran-audio', builder: (_, __) => const QuranAudioScreen()),
     GoRoute(path: '/quran-hifz', builder: (_, __) => const QuranHifzScreen()),
@@ -101,6 +104,7 @@ final appRouter = GoRouter(
     GoRoute(path: '/names99', builder: (_, __) => const AsmaUlHusnaScreen()),
     GoRoute(path: '/learning', builder: (_, __) => const IslamicLearningScreen()),
     GoRoute(path: '/learn-languages', builder: (_, __) => const LanguageAcademyScreen()),
+    GoRoute(path: '/explore', builder: (_, __) => const ExploreIslamicHubScreen()),
     GoRoute(path: '/wazifa', builder: (_, __) => const WazifaScreen()),
     GoRoute(path: '/naat-meditation', builder: (_, __) => const NaatMeditationScreen()),
     GoRoute(path: '/wakiya', builder: (_, __) => const WakiyaHistoryScreen()),

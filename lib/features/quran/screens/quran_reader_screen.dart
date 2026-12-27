@@ -99,17 +99,35 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   void _playAyahIndex(int idx) {
     if (_cachedAyahs.isEmpty || _cachedMeta == null) return;
     final safeIdx = idx.clamp(0, _cachedAyahs.length - 1);
-    final ayah = _cachedAyahs[safeIdx];
     final audio = ref.read(audioControllerProvider);
     final ctrl = ref.read(audioControllerProvider.notifier);
     setState(() => _playingAyahIdx = safeIdx);
-    final url = 'https://cdn.islamic.network/quran/audio/128/${audio.reciterId}/${ayah.globalNumber}.mp3';
-    ctrl.play(
-      url: url,
-      title: '${_cachedMeta!.englishName} ${ayah.surah}:${ayah.numberInSurah}',
-      subtitle: ctrl.reciterName(),
-    );
-    // Smooth scroll toward active verse
+
+    if (_continuous) {
+      final urls = _cachedAyahs
+          .map((a) => AudioController.ayahUrl(audio.reciterId, a.globalNumber))
+          .toList();
+      final titles = _cachedAyahs
+          .map((a) => '${_cachedMeta!.englishName} ${a.surah}:${a.numberInSurah}')
+          .toList();
+      ctrl.playQueue(
+        urls: urls,
+        titles: titles,
+        startIndex: safeIdx,
+        subtitle: '${ctrl.reciterName()} • Gapless',
+      );
+    } else {
+      final ayah = _cachedAyahs[safeIdx];
+      ctrl.play(
+        url: AudioController.ayahUrl(audio.reciterId, ayah.globalNumber),
+        title: '${_cachedMeta!.englishName} ${ayah.surah}:${ayah.numberInSurah}',
+        subtitle: ctrl.reciterName(),
+      );
+    }
+    _scrollToAyah(safeIdx);
+  }
+
+  void _scrollToAyah(int safeIdx) {
     if (_scrollCtrl.hasClients) {
       final est = (safeIdx * 230.0).clamp(0.0, _scrollCtrl.position.maxScrollExtent);
       _scrollCtrl.animateTo(est, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
@@ -125,15 +143,19 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Choose Quran Reciter', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          const Text('Choose Quran Reciter (15 Verified)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           const SizedBox(height: 8),
           ...AudioController.reciters.map((r) => RadioListTile<String>(
                 value: r.id,
                 groupValue: audio.reciterId,
                 activeColor: SalahColors.champagneGold,
                 title: Text(r.name),
+                subtitle: Text('${r.bitrate} kbps • Gapless continuous ready'),
                 onChanged: (v) {
-                  if (v != null) ctrl.setReciter(v);
+                  if (v != null) {
+                    ctrl.setReciter(v);
+                    if (_playingAyahIdx != null) _playAyahIndex(_playingAyahIdx!);
+                  }
                   Navigator.pop(ctx);
                 },
               )),
@@ -147,14 +169,15 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final audio = ref.watch(audioControllerProvider);
     final audioCtrl = ref.read(audioControllerProvider.notifier);
 
-    // Auto-advance to next verse continuously when audio completes!
+    // Sync active highlight & scroll seamlessly as native gapless queue advances!
     ref.listen<AudioPlaybackState>(audioControllerProvider, (prev, next) {
-      if (prev?.status != 'completed' && next.status == 'completed' && _continuous && _playingAyahIdx != null) {
-        if (_playingAyahIdx! + 1 < _cachedAyahs.length) {
-          _playAyahIndex(_playingAyahIdx! + 1);
-        } else {
-          setState(() => _playingAyahIdx = null);
-        }
+      if (_continuous && next.queueIndex >= 0 && next.queueIndex < _cachedAyahs.length && next.queueIndex != _playingAyahIdx) {
+        setState(() => _playingAyahIdx = next.queueIndex);
+        _scrollToAyah(next.queueIndex);
+      } else if (prev?.status != 'completed' && next.status == 'completed' && !_continuous) {
+        setState(() => _playingAyahIdx = null);
+      } else if (prev?.status != 'completed' && next.status == 'completed' && next.queueIndex >= _cachedAyahs.length - 1) {
+        setState(() => _playingAyahIdx = null);
       }
     });
 

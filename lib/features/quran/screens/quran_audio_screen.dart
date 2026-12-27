@@ -15,6 +15,22 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
   int _selectedSurah = 1;
   double _speed = 1.0;
 
+  Future<void> _playSurahGapless(SurahMeta s) async {
+    final audio = ref.read(audioControllerProvider);
+    final ctrl = ref.read(audioControllerProvider.notifier);
+    final ayahs = await ContentRepository.instance.getSurahAyahs(s.number);
+    if (ayahs.isEmpty) return;
+    final urls = ayahs.map((a) => AudioController.ayahUrl(audio.reciterId, a.globalNumber)).toList();
+    final titles = ayahs.map((a) => '${s.englishName} ${a.surah}:${a.numberInSurah}').toList();
+    await ctrl.playQueue(
+      urls: urls,
+      titles: titles,
+      startIndex: 0,
+      subtitle: '${ctrl.reciterName()} • Gapless',
+      speed: _speed,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final audio = ref.watch(audioControllerProvider);
@@ -46,7 +62,13 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                     const SizedBox(height: 8),
                     Text('${current.number}. ${current.englishName}',
                         style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
-                    Text(ctrl.reciterName(), style: const TextStyle(color: SalahColors.softGold, fontSize: 13)),
+                    Text('${ctrl.reciterName()} • Gapless Stream',
+                        style: const TextStyle(color: SalahColors.softGold, fontSize: 13)),
+                    if (audio.isVisible && audio.title.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(audio.title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ),
                     if (audio.error.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -60,7 +82,10 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                           color: Colors.white,
                           icon: const Icon(Icons.skip_previous_rounded, size: 32),
                           onPressed: () {
-                            if (_selectedSurah > 1) setState(() => _selectedSurah--);
+                            if (_selectedSurah > 1) {
+                              setState(() => _selectedSurah--);
+                              _playSurahGapless(surahs[_selectedSurah - 1]);
+                            }
                           },
                         ),
                         const SizedBox(width: 12),
@@ -68,16 +93,10 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                           backgroundColor: SalahColors.champagneGold,
                           foregroundColor: SalahColors.deepEmerald,
                           onPressed: () {
-                            if (audio.isPlaying) {
+                            if (audio.isPlaying || audio.status == 'paused') {
                               ctrl.togglePlayPause();
                             } else {
-                              final url = 'https://cdn.islamic.network/quran/audio-surah/128/${audio.reciterId}/$_selectedSurah.mp3';
-                              ctrl.play(
-                                url: url,
-                                title: '${current.number}. ${current.englishName}',
-                                subtitle: ctrl.reciterName(),
-                                speed: _speed,
-                              );
+                              _playSurahGapless(current);
                             }
                           },
                           child: Icon(audio.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 32),
@@ -87,7 +106,10 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                           color: Colors.white,
                           icon: const Icon(Icons.skip_next_rounded, size: 32),
                           onPressed: () {
-                            if (_selectedSurah < 114) setState(() => _selectedSurah++);
+                            if (_selectedSurah < 114) {
+                              setState(() => _selectedSurah++);
+                              _playSurahGapless(surahs[_selectedSurah - 1]);
+                            }
                           },
                         ),
                         IconButton(
@@ -115,7 +137,8 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Select Qari / Reciter (10 Reciters)', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('Select Qari / Reciter (${AudioController.reciters.length} Verified Reciters)',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -127,7 +150,7 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                     )).toList(),
               ),
               const SizedBox(height: 16),
-              const Text('Choose Surah (Tap to Play)', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Choose Surah (Tap to Play Gapless)', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ...surahs.map((s) => ListTile(
                     selected: s.number == _selectedSurah,
@@ -137,8 +160,7 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                     trailing: const Icon(Icons.play_arrow_outlined),
                     onTap: () {
                       setState(() => _selectedSurah = s.number);
-                      final url = 'https://cdn.islamic.network/quran/audio-surah/128/${audio.reciterId}/${s.number}.mp3';
-                      ctrl.play(url: url, title: '${s.number}. ${s.englishName}', subtitle: ctrl.reciterName(), speed: _speed);
+                      _playSurahGapless(s);
                     },
                   )),
             ],

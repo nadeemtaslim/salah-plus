@@ -2,35 +2,149 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/l10n/app_l10n.dart';
+import '../../../core/services/local_db.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
+import '../masjid_models.dart';
 import '../prayer_calculator.dart';
 import '../prayer_providers.dart';
 
-class SalahScreen extends ConsumerWidget {
+class SalahScreen extends ConsumerStatefulWidget {
   const SalahScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SalahScreen> createState() => _SalahScreenState();
+}
+
+class _SalahScreenState extends ConsumerState<SalahScreen> {
+  DateTime _selectedDate = DateTime.now();
+  final Map<String, bool> _loggedPrayers = {};
+  final Set<String> _mutedPrayers = {};
+
+  static const _monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLogsFor(_selectedDate);
+  }
+
+  Future<void> _loadLogsFor(DateTime d) async {
+    final key = _dateKey(d);
+    final rows = await LocalDb.instance.queryAll('prayer_logs');
+    if (!mounted) return;
+    setState(() {
+      _loggedPrayers.clear();
+      for (final r in rows) {
+        if (r['date_key'] == key && r['status'] == 'prayed') {
+          _loggedPrayers[r['prayer'].toString()] = true;
+        }
+      }
+    });
+  }
+
+  Future<void> _togglePrayerLog(String prayerKey) async {
+    final cur = _loggedPrayers[prayerKey] == true;
+    final nextVal = !cur;
+    setState(() => _loggedPrayers[prayerKey] = nextVal);
+    await LocalDb.instance.upsert('prayer_logs', {
+      'date_key': _dateKey(_selectedDate),
+      'prayer': prayerKey,
+      'status': nextVal ? 'prayed' : 'pending',
+      'jamaat': 0,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    }, pk: 'date_key');
+  }
+
+  IconData _prayerIcon(String key) => switch (key) {
+        'fajr' => Icons.wb_twilight_rounded,
+        'sunrise' => Icons.wb_sunny_outlined,
+        'dhuhr' => Icons.light_mode_rounded,
+        'asr' => Icons.brightness_6_rounded,
+        'maghrib' => Icons.nights_stay_outlined,
+        'isha' => Icons.dark_mode_rounded,
+        _ => Icons.access_time,
+      };
+
+  String _fmtShortCountdown(Duration d) {
+    final totalMin = d.inMinutes < 0 ? 0 : d.inMinutes;
+    final h = totalMin ~/ 60;
+    final m = totalMin % 60;
+    if (h == 0) return 'in ${m}m';
+    return 'in ${h}h ${m}m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
     final l = AppL10n(s.appLanguage);
-    final calc = ref.watch(todayCalculatedProvider);
-    final rows = ref.watch(todayResolvedProvider);
     final masjid = ref.watch(selectedMasjidProvider);
-    final hijri = PrayerCalculator.toHijri(DateTime.now(), offsetDays: s.hijriOffsetDays);
-    final next = nextPrayerOf(rows, DateTime.now());
-    final isExpired = masjid != null && masjid.isExpiredAt(DateTime.now());
+    final now = DateTime.now();
+    final isToday = _isSameDay(_selectedDate, now);
+
+    final calc = PrayerCalculator.calculate(
+      date: _selectedDate,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      utcOffsetHours: s.utcOffsetHours,
+      methodId: s.calculationMethod,
+      asrSchool: s.asrSchool,
+      adjustments: s.prayerMinuteAdjustments,
+    );
+    final rows = MasjidSchedule.resolveDay(
+      date: _selectedDate,
+      calc: calc,
+      masjid: masjid,
+      prayerMode: s.prayerMode,
+    );
+    final hijri = PrayerCalculator.toHijri(_selectedDate, offsetDays: s.hijriOffsetDays);
+    final next = nextPrayerOf(rows, now);
+    final isExpired = masjid != null && masjid.isExpiredAt(_selectedDate);
+
+    // 7-day strip starting Sunday of current week containing _selectedDate
+    final sundayOffset = _selectedDate.weekday % 7;
+    final weekStart = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day - sundayOffset);
+    final weekDays = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    final dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.tr('nav_salah')),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              hijri.format(),
+              style: const TextStyle(fontSize: 12, color: SalahColors.champagneGold, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
         actions: [
+          IconButton(
+            tooltip: 'Full Hijri Calendar (1900–2100)',
+            icon: const Icon(Icons.calendar_month_outlined),
+            onPressed: () => context.push('/calendar'),
+          ),
           IconButton(
             tooltip: 'Sync Alarms',
             icon: const Icon(Icons.alarm_on_outlined),
             onPressed: () async {
-              await syncAlarmsAndWidgets(rows: rows, settings: s, hijri: hijri);
+              final todayRows = ref.read(todayResolvedProvider);
+              final todayHijri = PrayerCalculator.toHijri(now, offsetDays: s.hijriOffsetDays);
+              await syncAlarmsAndWidgets(rows: todayRows, settings: s, hijri: todayHijri);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Exact prayer alarms & home widgets synced.')),
@@ -39,15 +153,111 @@ class SalahScreen extends ConsumerWidget {
             },
           ),
           IconButton(
-            tooltip: 'Adhan & Notification Health',
+            tooltip: 'Adhan & Health',
             icon: const Icon(Icons.notifications_active_outlined),
             onPressed: () => context.push('/adhan'),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
         children: [
+          // Horizontal 7-Day Calendar Strip (like Muslim Pro reference, 100% Free!)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Row(
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () {
+                      final d = _selectedDate.subtract(const Duration(days: 7));
+                      setState(() => _selectedDate = d);
+                      _loadLogsFor(d);
+                    },
+                  ),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: List.generate(7, (i) {
+                        final day = weekDays[i];
+                        final selected = _isSameDay(day, _selectedDate);
+                        final todayMark = _isSameDay(day, now);
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            setState(() => _selectedDate = day);
+                            _loadLogsFor(day);
+                          },
+                          child: Container(
+                            width: 36,
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            decoration: BoxDecoration(
+                              color: selected ? SalahColors.deepEmerald : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                              border: todayMark && !selected
+                                  ? Border.all(color: SalahColors.champagneGold)
+                                  : null,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  dayLetters[i],
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected ? SalahColors.softGold : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${day.day}',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: selected ? Colors.white : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: () {
+                      final d = _selectedDate.add(const Duration(days: 7));
+                      setState(() => _selectedDate = d);
+                      _loadLogsFor(d);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (!isToday)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() => _selectedDate = DateTime.now());
+                    _loadLogsFor(_selectedDate);
+                  },
+                  icon: const Icon(Icons.today, size: 16),
+                  label: const Text('Back to Today'),
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 8),
+
           if (isExpired)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -87,22 +297,12 @@ class SalahScreen extends ConsumerWidget {
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: SalahColors.champagneGold.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          s.prayerMode.toUpperCase(),
-                          style: const TextStyle(color: SalahColors.softGold, fontSize: 10, fontWeight: FontWeight.w700),
-                        ),
-                      ),
+                      SourceBadge(label: s.prayerMode.toUpperCase(), onDark: true),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${hijri.format()} • ${CalculationProfile.byId(s.calculationMethod).name} • ${s.asrSchool == 'hanafi' ? 'Hanafi Asr' : 'Standard Asr'}',
+                    '${CalculationProfile.byId(s.calculationMethod).name} • ${s.asrSchool == 'hanafi' ? 'Hanafi Asr' : 'Standard Asr'}',
                     style: const TextStyle(color: Color(0xCCFAF9F5), fontSize: 12),
                   ),
                   const SizedBox(height: 12),
@@ -122,50 +322,80 @@ class SalahScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 16),
-          SectionHeader(title: 'Waqt • Azan • Jamaat', actionLabel: 'Monthly', onAction: () => context.push('/monthly-timetable')),
+          SectionHeader(
+            title: 'Waqt • Azan • Jamaat',
+            actionLabel: 'Monthly',
+            onAction: () => context.push('/monthly-timetable'),
+          ),
           const SizedBox(height: 8),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               child: Column(
                 children: [
                   Row(
                     children: [
+                      const SizedBox(width: 30),
                       Expanded(flex: 3, child: Text('Prayer', style: _hdrStyle(context))),
                       Expanded(flex: 2, child: Text(l.tr('waqt'), style: _hdrStyle(context), textAlign: TextAlign.center)),
                       Expanded(flex: 2, child: Text(l.tr('azan'), style: _hdrStyle(context), textAlign: TextAlign.center)),
                       Expanded(flex: 2, child: Text(l.tr('jamaat'), style: _hdrStyle(context), textAlign: TextAlign.end)),
+                      const SizedBox(width: 30),
                     ],
                   ),
                   const Divider(height: 16),
                   ...rows.map((r) {
-                    final isNext = !r.isSunrise && r.key == next.row.key;
+                    final isNext = isToday && !r.isSunrise && r.key == next.row.key;
+                    final prayed = _loggedPrayers[r.key] == true;
+                    final muted = _mutedPrayers.contains(r.key);
                     return Container(
-                      margin: const EdgeInsets.symmetric(vertical: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                       decoration: BoxDecoration(
                         color: isNext ? SalahColors.champagneGold.withValues(alpha: 0.16) : null,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: isNext ? Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.65)) : null,
                       ),
                       child: Column(
                         children: [
                           Row(
                             children: [
+                              if (!r.isSunrise)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(99),
+                                  onTap: () => _togglePrayerLog(r.key),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Icon(
+                                      prayed ? Icons.check_circle_rounded : Icons.circle_outlined,
+                                      size: 21,
+                                      color: prayed ? SalahColors.successJade : SalahColors.champagneGold.withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                )
+                              else
+                                const SizedBox(width: 27),
                               Expanded(
                                 flex: 3,
                                 child: Row(
                                   children: [
-                                    if (isNext)
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        margin: const EdgeInsets.only(right: 6),
-                                        decoration: const BoxDecoration(color: SalahColors.champagneGold, shape: BoxShape.circle),
-                                      ),
+                                    Icon(_prayerIcon(r.key), size: 15, color: SalahColors.champagneGold),
+                                    const SizedBox(width: 5),
                                     Flexible(
-                                      child: Text(
-                                        r.label,
-                                        style: TextStyle(fontWeight: isNext ? FontWeight.w700 : FontWeight.w600),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            r.label,
+                                            style: TextStyle(fontWeight: isNext ? FontWeight.w800 : FontWeight.w600, fontSize: 13),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          if (isNext)
+                                            Text(
+                                              _fmtShortCountdown(next.remaining),
+                                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: SalahColors.champagneGold),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -173,11 +403,11 @@ class SalahScreen extends ConsumerWidget {
                               ),
                               Expanded(
                                 flex: 2,
-                                child: Text(fmtTime(r.waqt), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
+                                child: Text(fmtTime(r.waqt), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                               ),
                               Expanded(
                                 flex: 2,
-                                child: Text(r.isSunrise ? '' : fmtTime(r.azan), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
+                                child: Text(r.isSunrise ? '' : fmtTime(r.azan), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                               ),
                               Expanded(
                                 flex: 2,
@@ -185,19 +415,39 @@ class SalahScreen extends ConsumerWidget {
                                   r.isSunrise ? '' : fmtTime(r.jamaat),
                                   textAlign: TextAlign.end,
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     fontWeight: r.jamaat != null ? FontWeight.w700 : FontWeight.w400,
                                   ),
                                 ),
                               ),
+                              if (!r.isSunrise)
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                  icon: Icon(
+                                    muted ? Icons.notifications_off_outlined : Icons.notifications_active_outlined,
+                                    size: 16,
+                                    color: muted ? Colors.grey : SalahColors.champagneGold,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    if (muted) {
+                                      _mutedPrayers.remove(r.key);
+                                    } else {
+                                      _mutedPrayers.add(r.key);
+                                    }
+                                  }),
+                                )
+                              else
+                                const SizedBox(width: 28),
                             ],
                           ),
                           if (r.khutbah != null)
                             Padding(
-                              padding: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.only(top: 4, left: 28),
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: Text('Khutbah: ${fmtTime(r.khutbah)}', style: TextStyle(fontSize: 11, color: SalahColors.champagneGold)),
+                                child: Text('Khutbah: ${fmtTime(r.khutbah)}', style: const TextStyle(fontSize: 11, color: SalahColors.champagneGold)),
                               ),
                             ),
                         ],
@@ -205,12 +455,14 @@ class SalahScreen extends ConsumerWidget {
                     );
                   }),
                   const Divider(height: 16),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SourceBadge(
-                      label: rows.first.sourceLabel,
-                      warning: isExpired,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(child: SourceBadge(label: rows.first.sourceLabel, warning: isExpired)),
+                      TextButton(
+                        onPressed: () => context.push('/tracker'),
+                        child: const Text('Full Tracker →', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
                   ),
                 ],
               ),

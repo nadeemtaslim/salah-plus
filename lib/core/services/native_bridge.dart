@@ -227,6 +227,43 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> playAudioQueue({
+    required List<String> urls,
+    required List<String> titles,
+    int startIndex = 0,
+    String subtitle = 'Quran Recitation',
+    double speed = 1.0,
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('playAudioQueue', {
+            'urls': urls,
+            'titles': titles,
+            'startIndex': startIndex,
+            'subtitle': subtitle,
+            'speed': speed,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<({String route, String adhanId, String title})?> consumeLaunchRoute() async {
+    if (!_isAndroid) return null;
+    try {
+      final map = await _channel.invokeMapMethod<String, dynamic>('consumeLaunchRoute');
+      if (map == null || map['route'] == null) return null;
+      return (
+        route: map['route'].toString(),
+        adhanId: (map['adhanId'] ?? 'adhan_makkah').toString(),
+        title: (map['title'] ?? 'Adhan Call to Prayer').toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> pauseAudio() async {
     if (!_isAndroid) return;
     try {

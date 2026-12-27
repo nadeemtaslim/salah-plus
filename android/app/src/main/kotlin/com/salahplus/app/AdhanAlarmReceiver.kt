@@ -47,8 +47,17 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             vibrate: Boolean
         ) {
             ensureChannels(context)
+            val isAdhanCall = !audioUrl.isNullOrBlank() && channel == "adhan_channel"
+            val adhanId = if (!audioUrl.isNullOrBlank() && audioUrl.startsWith("raw://")) {
+                audioUrl.removePrefix("raw://")
+            } else "adhan_makkah"
             val openIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (isAdhanCall) {
+                    putExtra("launch_route", "/adhan-player")
+                    putExtra("adhan_id", adhanId)
+                    putExtra("adhan_title", title)
+                }
             }
             val openPi = PendingIntent.getActivity(
                 context, id, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -62,11 +71,16 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(if (isAdhanCall) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setColor(0xFF064E3B.toInt())
                 .setContentIntent(openPi)
 
+            if (isAdhanCall) {
+                builder.setFullScreenIntent(openPi, true)
+            }
             if (vibrate) builder.setVibrate(longArrayOf(0, 350, 200, 350))
             if (!audioUrl.isNullOrBlank()) {
                 builder.addAction(0, "Stop Audio", stopPi)

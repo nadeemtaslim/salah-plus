@@ -412,20 +412,24 @@ class AboutScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 3.0.0+3\n'
+                'Version: 4.0.0+4\n'
                 'Package: com.salahplus.app\n'
                 'Creator & Maintainer: Haji Nadeem Taslim\n'
                 'Main Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
                 'Strict Free Forever Policy:\n'
                 '• No Subscriptions  • No IAP  • No Ads\n'
                 '• No Mandatory Login  • No Data Selling\n\n'
-                'Complete Offline Edition:\n'
-                '• Holy Quran (114 Surahs / 6,236 Ayahs)\n'
-                '• 3 Complete 114-Surah Tafsirs (EN, AR, UR)\n'
-                '• 9 Complete Hadith Books (36,472+ Hadiths)\n'
-                '• 290 Duas (Quranic + Complete Hisnul Muslim)\n'
-                '• 8 Adhan Voices + 5-Scene Adhan Player\n'
-                '• Soothing 99 Names, Dhikr, Naats & 37 Letter Voices',
+                'Complete v4.0.0 Highlights:\n'
+                '• Animated Islamic Splash & Sliding-Bead Tasbih\n'
+                '• Horizontal 7-Day Prayer Strip & Full Hijri Date\n'
+                '• 15 Verified Reciters + True Gapless Quran Audio\n'
+                '• Lock-Screen Full-Screen 5-Scene Adhan Experience\n'
+                '• 114 Illustrated Quranic Surah Story Cards\n'
+                '• Free Arabic, Tajweed & Urdu Courses + Certificate\n'
+                '• Muezzin (Adhan/Iqamah), Imam & Jamaat Step Guide\n'
+                '• 3-Tab Namaz, Ramadan & Quran Khatam Tracker\n'
+                '• Free Explore Hub (Khutbahs, History, Ask Salah Plus)\n'
+                '• Authentic Natural Voices Only (AI TTS Naats Removed)',
                 style: const TextStyle(height: 1.6),
               ),
             ),

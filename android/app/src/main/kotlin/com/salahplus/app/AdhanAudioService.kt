@@ -13,9 +13,17 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import io.flutter.plugin.common.EventChannel
 
+/**
+ * Foreground audio service supporting:
+ * - Offline raw:// Adhans & letter pronunciations
+ * - User-picked content:// and file:// MP3 files
+ * - Streaming HTTPS Quran recitation with GAPLESS queue pre-buffering
+ *   via MediaPlayer.setNextMediaPlayer() so there is zero pause between verses!
+ */
 class AdhanAudioService : Service() {
     companion object {
         const val ACTION_PLAY = "com.salahplus.app.AUDIO_PLAY"
+        const val ACTION_PLAY_QUEUE = "com.salahplus.app.AUDIO_PLAY_QUEUE"
         const val ACTION_PAUSE = "com.salahplus.app.AUDIO_PAUSE"
         const val ACTION_RESUME = "com.salahplus.app.AUDIO_RESUME"
         const val ACTION_STOP = "com.salahplus.app.AUDIO_STOP"
@@ -24,6 +32,12 @@ class AdhanAudioService : Service() {
     }
 
     private var player: MediaPlayer? = null
+    private var nextPlayer: MediaPlayer? = null
+    private var queueUrls: List<String> = emptyList()
+    private var queueTitles: List<String> = emptyList()
+    private var queueIndex: Int = -1
+    private var currentSpeed: Float = 1.0f
+    private var currentUrl: String = ""
     private var currentTitle: String = "Salah Plus"
     private var currentSubtitle: String = "Audio Playback"
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -36,6 +50,8 @@ class AdhanAudioService : Service() {
                         "state" to state,
                         "title" to currentTitle,
                         "subtitle" to currentSubtitle,
+                        "url" to currentUrl,
+                        "queueIndex" to queueIndex,
                         "error" to (error ?: "")
                     )
                 )
@@ -49,12 +65,30 @@ class AdhanAudioService : Service() {
         AdhanAlarmReceiver.ensureChannels(this)
         when (intent?.action) {
             ACTION_PLAY -> {
+                queueUrls = emptyList()
+                queueTitles = emptyList()
+                queueIndex = -1
                 val url = intent.getStringExtra("url") ?: ""
                 currentTitle = intent.getStringExtra("title") ?: "Salah Plus"
                 currentSubtitle = intent.getStringExtra("subtitle") ?: "Playing audio"
-                val speed = intent.getFloatExtra("speed", 1.0f)
+                currentSpeed = intent.getFloatExtra("speed", 1.0f)
                 startForeground(NOTIF_ID, buildNotification(isPlaying = true))
-                playSource(url, speed)
+                playSource(url, currentSpeed)
+            }
+            ACTION_PLAY_QUEUE -> {
+                val urls = intent.getStringArrayListExtra("urls") ?: arrayListOf()
+                val titles = intent.getStringArrayListExtra("titles") ?: arrayListOf()
+                val startIdx = intent.getIntExtra("startIndex", 0)
+                currentSubtitle = intent.getStringExtra("subtitle") ?: "Quran Recitation"
+                currentSpeed = intent.getFloatExtra("speed", 1.0f)
+                if (urls.isNotEmpty()) {
+                    queueUrls = urls
+                    queueTitles = titles
+                    queueIndex = startIdx.coerceIn(0, urls.size - 1)
+                    currentTitle = queueTitles.getOrElse(queueIndex) { "Salah Plus" }
+                    startForeground(NOTIF_ID, buildNotification(isPlaying = true))
+                    playQueueAt(queueIndex)
+                }
             }
             ACTION_PAUSE -> {
                 player?.takeIf { it.isPlaying }?.pause()
@@ -71,6 +105,9 @@ class AdhanAudioService : Service() {
                 }
             }
             ACTION_STOP -> {
+                queueUrls = emptyList()
+                queueTitles = emptyList()
+                queueIndex = -1
                 emit("stopped")
                 stopAndClean()
                 stopSelf()
@@ -83,46 +120,55 @@ class AdhanAudioService : Service() {
         return resources.getIdentifier(name, "raw", packageName)
     }
 
+    private fun configureDataSource(mp: MediaPlayer, url: String) {
+        mp.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+        )
+        when {
+            url.startsWith("raw://") -> {
+                val rawName = url.removePrefix("raw://").substringBefore(".")
+                val resId = resolveRawId(rawName)
+                if (resId == 0) {
+                    throw IllegalArgumentException("Offline audio file not found: $rawName")
+                }
+                val afd = resources.openRawResourceFd(resId)
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+            }
+            url.startsWith("content://") || url.startsWith("file://") -> {
+                mp.setDataSource(this@AdhanAudioService, Uri.parse(url))
+            }
+            else -> {
+                mp.setDataSource(url)
+            }
+        }
+    }
+
+    private fun applySpeed(mp: MediaPlayer, speed: Float) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && speed > 0f && speed != 1.0f) {
+            try {
+                mp.playbackParams = mp.playbackParams.setSpeed(speed)
+            } catch (_: Exception) {}
+        }
+    }
+
     private fun playSource(url: String, speed: Float) {
-        releasePlayer()
+        releasePlayers()
         if (url.isBlank()) {
             emit("error", "Empty audio source")
             stopSelf()
             return
         }
+        currentUrl = url
         emit("loading")
         try {
             player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                when {
-                    url.startsWith("raw://") -> {
-                        val rawName = url.removePrefix("raw://").substringBefore(".")
-                        val resId = resolveRawId(rawName)
-                        if (resId == 0) {
-                            throw IllegalArgumentException("Offline Adhan file not found: $rawName")
-                        }
-                        val afd = resources.openRawResourceFd(resId)
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        afd.close()
-                    }
-                    url.startsWith("content://") || url.startsWith("file://") -> {
-                        setDataSource(this@AdhanAudioService, Uri.parse(url))
-                    }
-                    else -> {
-                        setDataSource(url)
-                    }
-                }
+                configureDataSource(this, url)
                 setOnPreparedListener { mp ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && speed > 0f && speed != 1.0f) {
-                        try {
-                            mp.playbackParams = mp.playbackParams.setSpeed(speed)
-                        } catch (_: Exception) {}
-                    }
+                    applySpeed(mp, speed)
                     mp.start()
                     emit("playing")
                 }
@@ -143,6 +189,105 @@ class AdhanAudioService : Service() {
             emit("error", e.message ?: "Unable to play audio")
             stopAndClean()
             stopSelf()
+        }
+    }
+
+    private fun playQueueAt(idx: Int) {
+        releasePlayers()
+        if (idx !in queueUrls.indices) {
+            emit("completed")
+            stopAndClean()
+            stopSelf()
+            return
+        }
+        queueIndex = idx
+        currentUrl = queueUrls[idx]
+        currentTitle = queueTitles.getOrElse(idx) { "Ayah ${idx + 1}" }
+        emit("loading")
+        try {
+            val mp = MediaPlayer()
+            configureDataSource(mp, currentUrl)
+            mp.setOnPreparedListener { prepared ->
+                applySpeed(prepared, currentSpeed)
+                prepared.start()
+                startForeground(NOTIF_ID, buildNotification(isPlaying = true))
+                emit("playing")
+                preloadNext(idx + 1, prepared)
+            }
+            attachQueueCompletion(mp)
+            mp.setOnErrorListener { _, what, extra ->
+                emit("error", "Streaming error ($what/$extra). Check your internet connection.")
+                stopAndClean()
+                stopSelf()
+                true
+            }
+            player = mp
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            emit("error", e.message ?: "Unable to stream ayah")
+            stopAndClean()
+            stopSelf()
+        }
+    }
+
+    private fun preloadNext(nextIdx: Int, active: MediaPlayer) {
+        releaseNextPlayer()
+        if (nextIdx !in queueUrls.indices) return
+        try {
+            val np = MediaPlayer()
+            configureDataSource(np, queueUrls[nextIdx])
+            np.setOnPreparedListener { readyNext ->
+                if (player === active) {
+                    try {
+                        active.setNextMediaPlayer(readyNext)
+                        nextPlayer = readyNext
+                    } catch (_: Exception) {
+                        try { readyNext.release() } catch (_: Exception) {}
+                    }
+                } else {
+                    try { readyNext.release() } catch (_: Exception) {}
+                }
+            }
+            np.setOnErrorListener { _, _, _ ->
+                try { np.release() } catch (_: Exception) {}
+                if (nextPlayer === np) nextPlayer = null
+                true
+            }
+            nextPlayer = np
+            np.prepareAsync()
+        } catch (_: Exception) {}
+    }
+
+    private fun attachQueueCompletion(mp: MediaPlayer) {
+        mp.setOnCompletionListener {
+            val nxt = nextPlayer
+            val nextIdx = queueIndex + 1
+            if (nxt != null && nextIdx in queueUrls.indices) {
+                // Gapless handoff already started by Android MediaPlayer!
+                try { mp.release() } catch (_: Exception) {}
+                player = nxt
+                nextPlayer = null
+                queueIndex = nextIdx
+                currentUrl = queueUrls[nextIdx]
+                currentTitle = queueTitles.getOrElse(nextIdx) { "Ayah ${nextIdx + 1}" }
+                applySpeed(nxt, currentSpeed)
+                attachQueueCompletion(nxt)
+                nxt.setOnErrorListener { _, what, extra ->
+                    emit("error", "Streaming error ($what/$extra).")
+                    stopAndClean()
+                    stopSelf()
+                    true
+                }
+                startForeground(NOTIF_ID, buildNotification(isPlaying = true))
+                emit("playing")
+                preloadNext(nextIdx + 1, nxt)
+            } else if (nextIdx in queueUrls.indices) {
+                playQueueAt(nextIdx)
+            } else {
+                emit("completed")
+                stopAndClean()
+                stopSelf()
+            }
         }
     }
 
@@ -173,14 +318,21 @@ class AdhanAudioService : Service() {
             .build()
     }
 
-    private fun releasePlayer() {
+    private fun releaseNextPlayer() {
+        try { player?.setNextMediaPlayer(null) } catch (_: Exception) {}
+        try { nextPlayer?.release() } catch (_: Exception) {}
+        nextPlayer = null
+    }
+
+    private fun releasePlayers() {
+        releaseNextPlayer()
         try { player?.stop() } catch (_: Exception) {}
         try { player?.release() } catch (_: Exception) {}
         player = null
     }
 
     private fun stopAndClean() {
-        releasePlayer()
+        releasePlayers()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {

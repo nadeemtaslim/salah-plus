@@ -24,7 +24,7 @@ class UpdateInfo {
 /// 1. GitHub Releases API: /repos/{owner}/{repo}/releases/latest
 /// 2. Direct update.json manifest in main branch: raw.githubusercontent.com/{owner}/{repo}/main/update.json
 class AppUpdateService {
-  static const String currentVersion = '3.0.0';
+  static const String currentVersion = '4.0.0';
 
   static int _compareSemver(String a, String b) {
     final pa = a.replaceFirst(RegExp(r'^[vV]'), '').split('.').map((e) => int.tryParse(e) ?? 0).toList();

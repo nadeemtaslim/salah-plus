@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/services/audio_controller.dart';
 import '../../../core/services/native_bridge.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
-/// 100% Built-in Offline Naat, Soothing 99 Names of Allah & Islamic Meditation Audio Player.
-/// Zero YouTube redirects required!
+/// Authentic Natural Recitations (External Links — NO Robotic AI Voices!)
+/// plus Peaceful Guided Dhikr Breathing Timer & Personal Phone Audio Picker.
 class NaatMeditationScreen extends ConsumerStatefulWidget {
   const NaatMeditationScreen({super.key});
 
@@ -29,13 +30,44 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
     ('Rest in Dhikr (4s)', 'La ilaha illallah'),
   ];
 
-  static const _tracks = [
-    ('names_99_soothing', '99 Names of Allah (Asma ul Husna)', 'Soothing complete calm Arabic recitation (AI voice)'),
-    ('dhikr_soothing', 'Soothing Dhikr Meditation Chant', 'Calming SubhanAllah, Alhamdulillah & Istighfar (AI voice)'),
-    ('naat_meetha_naam', 'Meetha Meetha Mere Nabi Ka Naam', 'Devotional Urdu vocal recitation (AI voice)'),
-    ('naat_tala_al_badru', "Tala' al-Badru 'Alayna", 'Classic Prophetic welcome Nasheed vocal (AI voice)'),
-    ('naat_mustafa_salaam', 'Mustafa Jaan-e-Rehmat (Salaam)', 'Reverent Urdu Salaam vocal (AI voice)'),
-    ('namaz_walkthrough', 'Full Wudu & Namaz Audio Guide', 'Step-by-step teaching narration'),
+  // Clean official/search links for genuine natural human voices (NO synthetic AI TTS!)
+  static const _externalLinks = [
+    (
+      '99 Names of Allah (Asma ul Husna)',
+      'Natural vocal recitation by renowned reciters (Mishary / Kamal Uddin)',
+      'https://www.youtube.com/results?search_query=99+names+of+allah+beautiful+recitation+natural+voice',
+      Icons.star_outline_rounded,
+    ),
+    (
+      'Meetha Meetha Mere Nabi Ka Naam',
+      'Authentic human Naat Sharif recitation (external official search)',
+      'https://www.youtube.com/results?search_query=meetha+meetha+mere+nabi+ka+naam+naat',
+      Icons.music_note_rounded,
+    ),
+    (
+      "Tala' al-Badru 'Alayna",
+      'Classic Prophetic welcome Nasheed performed by natural vocals',
+      'https://www.youtube.com/results?search_query=tala+al+badru+alayna+nasheed',
+      Icons.library_music_outlined,
+    ),
+    (
+      'Mustafa Jaan-e-Rehmat (Salaam)',
+      'Reverent Urdu Salaam by authentic Naat Khwans',
+      'https://www.youtube.com/results?search_query=mustafa+jaan+e+rehmat+salaam',
+      Icons.graphic_eq_rounded,
+    ),
+    (
+      'Calming Islamic Dhikr & Tasbih Ambience',
+      'Peaceful natural voice Dhikr for reflection & sleep',
+      'https://www.youtube.com/results?search_query=peaceful+dhikr+subhanallah+alhamdulillah+calm+voice',
+      Icons.self_improvement_outlined,
+    ),
+    (
+      'Quran Surah Ar-Rahman (Relaxing Recitation)',
+      'Authentic soothing Qari recitation (also playable in Quran Audio tab!)',
+      'https://www.youtube.com/results?search_query=surah+ar+rahman+mishary+alafasy+beautiful+recitation',
+      Icons.menu_book_outlined,
+    ),
   ];
 
   void _toggleMeditation() {
@@ -47,11 +79,6 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
         _running = true;
         _phaseSec = 0;
       });
-      ref.read(audioControllerProvider.notifier).play(
-            url: 'raw://dhikr_soothing',
-            title: 'Soothing Dhikr Meditation',
-            subtitle: 'Built-in peaceful audio',
-          );
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _phaseSec = (_phaseSec + 1) % 16);
       });
@@ -68,7 +95,6 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
   Widget build(BuildContext context) {
     final phaseIdx = (_phaseSec ~/ 4) % 4;
     final phase = _phrases[phaseIdx];
-    final audio = ref.watch(audioControllerProvider);
     final ctrl = ref.read(audioControllerProvider.notifier);
 
     return Scaffold(
@@ -85,7 +111,8 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
             ),
             child: Column(
               children: [
-                const Text('SOOTHING DHIKR MEDITATION', style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
+                const Text('CALM DHIKR BREATHING TIMER',
+                    style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
                 const SizedBox(height: 16),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 900),
@@ -109,60 +136,64 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
                 ElevatedButton.icon(
                   onPressed: _toggleMeditation,
                   icon: Icon(_running ? Icons.stop : Icons.self_improvement_outlined),
-                  label: Text(_running ? 'Stop Session' : 'Start Guided Meditation + Audio'),
+                  label: Text(_running ? 'Stop Breathing Session' : 'Start Guided Silent Breathing'),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 18),
-          const SectionHeader(title: 'Built-In Soothing Audio Library (No Internet Needed)'),
+          const SizedBox(height: 14),
+          Card(
+            color: SalahColors.champagneGold.withValues(alpha: 0.12),
+            child: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Natural Human Voices Only: Robotic AI-generated Naat & meditation tracks have been removed. Use the links below to enjoy authentic human vocalists legally, or pick any Naat saved on your phone.',
+                style: TextStyle(fontSize: 12.5, height: 1.45),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+          const SectionHeader(title: 'Authentic Naats & 99 Names (External Links)'),
           const SizedBox(height: 8),
-          ..._tracks.map((t) {
-            final isPlayingThis = audio.isPlaying && audio.url == 'raw://${t.$1}';
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: isPlayingThis ? SalahColors.champagneGold : Theme.of(context).dividerColor, width: isPlayingThis ? 2 : 1),
-                ),
-                child: ListTile(
-                  leading: Icon(isPlayingThis ? Icons.graphic_eq_rounded : Icons.music_note_rounded, color: SalahColors.champagneGold, size: 28),
-                  title: Text(t.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  subtitle: Text(t.$3, style: Theme.of(context).textTheme.bodySmall),
-                  trailing: IconButton(
-                    icon: Icon(isPlayingThis ? Icons.stop_circle_rounded : Icons.play_circle_fill_rounded, color: SalahColors.champagneGold, size: 32),
-                    onPressed: () {
-                      if (isPlayingThis) {
-                        ctrl.stop();
-                      } else {
-                        ctrl.play(url: 'raw://${t.$1}', title: t.$2, subtitle: 'Built-in Islamic Audio');
-                      }
-                    },
+          ..._externalLinks.map((t) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    leading: Icon(t.$4, color: SalahColors.champagneGold, size: 26),
+                    title: Text(t.$1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    subtitle: Text(t.$2, style: Theme.of(context).textTheme.bodySmall),
+                    trailing: const Icon(Icons.open_in_new_rounded, color: SalahColors.champagneGold),
+                    onTap: () => launchUrl(Uri.parse(t.$3), mode: LaunchMode.externalApplication),
                   ),
                 ),
-              ),
-            );
-          }),
+              )),
 
           const SizedBox(height: 12),
+          const SectionHeader(title: 'Play Your Own Saved Audio (Offline)'),
+          const SizedBox(height: 8),
           Card(
             child: ListTile(
               leading: const Icon(Icons.audio_file_outlined, color: SalahColors.champagneGold),
-              title: Text(_customName ?? 'Add Your Own Naat from Phone', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Play any personal Naat or lecture from mobile storage'),
+              title: Text(_customName ?? 'Pick Naat / Dhikr from Mobile', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Play any personal MP3 stored on your device offline'),
               trailing: ElevatedButton(
                 onPressed: () async {
                   final p = await NativeBridge.pickAudioFile();
                   if (p != null) {
-                    setState(() { _customUri = p.uri; _customName = p.name; });
+                    setState(() {
+                      _customUri = p.uri;
+                      _customName = p.name;
+                    });
                     ctrl.play(url: p.uri, title: p.name, subtitle: 'Personal Audio');
                   }
                 },
                 child: const Text('Pick'),
               ),
-              onTap: _customUri == null ? null : () => ctrl.play(url: _customUri!, title: _customName ?? 'Naat', subtitle: 'Personal Audio'),
+              onTap: _customUri == null
+                  ? null
+                  : () => ctrl.play(url: _customUri!, title: _customName ?? 'Naat', subtitle: 'Personal Audio'),
             ),
           ),
         ],

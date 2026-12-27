@@ -118,10 +118,12 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    _pill(context, Icons.auto_awesome_outlined, 'Surah Stories', () => context.push('/surah-stories')),
                     _pill(context, Icons.auto_stories_outlined, 'Tafsir & Taskhir', () => context.push('/tafsir')),
-                    _pill(context, Icons.headphones_outlined, 'Reciters Audio', () => context.push('/quran-audio')),
+                    _pill(context, Icons.headphones_outlined, '15 Reciters Audio', () => context.push('/quran-audio')),
                     _pill(context, Icons.psychology_outlined, 'Hifz Planner', () => context.push('/quran-hifz')),
-                    _pill(context, Icons.search, 'Search Quran', () => context.push('/search')),
+                    _pill(context, Icons.school_outlined, 'Arabic Courses', () => context.push('/learn-languages')),
+                    _pill(context, Icons.check_circle_outline, 'Khatam Tracker', () => context.push('/tracker')),
                     _pill(context, Icons.bookmark_outline, 'Bookmarks', () => context.push('/bookmarks')),
                   ],
                 ),

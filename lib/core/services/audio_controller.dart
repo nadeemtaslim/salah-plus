@@ -8,7 +8,9 @@ class AudioPlaybackState {
   final String subtitle;
   final String url;
   final String reciterId;
+  final int queueIndex;
   final String error;
+  final ({String route, String adhanId, String title})? pendingAdhanRoute;
 
   const AudioPlaybackState({
     this.status = 'idle',
@@ -16,7 +18,9 @@ class AudioPlaybackState {
     this.subtitle = '',
     this.url = '',
     this.reciterId = 'ar.alafasy',
+    this.queueIndex = -1,
     this.error = '',
+    this.pendingAdhanRoute,
   });
 
   bool get isVisible => status != 'idle' && status != 'stopped';
@@ -29,7 +33,10 @@ class AudioPlaybackState {
     String? subtitle,
     String? url,
     String? reciterId,
+    int? queueIndex,
     String? error,
+    ({String route, String adhanId, String title})? pendingAdhanRoute,
+    bool clearPendingRoute = false,
   }) =>
       AudioPlaybackState(
         status: status ?? this.status,
@@ -37,36 +44,69 @@ class AudioPlaybackState {
         subtitle: subtitle ?? this.subtitle,
         url: url ?? this.url,
         reciterId: reciterId ?? this.reciterId,
+        queueIndex: queueIndex ?? this.queueIndex,
         error: error ?? this.error,
+        pendingAdhanRoute: clearPendingRoute ? null : (pendingAdhanRoute ?? this.pendingAdhanRoute),
       );
 }
 
 class AudioController extends StateNotifier<AudioPlaybackState> {
   StreamSubscription<Map<String, dynamic>>? _sub;
 
-  static const List<({String id, String name})> reciters = [
-    (id: 'ar.alafasy', name: 'Mishary Rashid Alafasy'),
-    (id: 'ar.abdurrahmaansudais', name: 'Abdul Rahman Al-Sudais'),
-    (id: 'ar.mahermuaiqly', name: 'Maher Al-Muaiqly'),
-    (id: 'ar.abdulbasitmurattal', name: 'Abdul Basit (Murattal)'),
-    (id: 'ar.minshawi', name: 'Muhammad Siddiq Al-Minshawi'),
-    (id: 'ar.husary', name: 'Mahmoud Khalil Al-Husary'),
-    (id: 'ar.saoodshuraym', name: 'Saud Al-Shuraim'),
-    (id: 'ar.ahmedajamy', name: 'Ahmed Al-Ajamy'),
-    (id: 'ar.hanirifai', name: 'Hani Ar-Rifai'),
-    (id: 'ar.shaatree', name: 'Abu Bakr Ash-Shaatree'),
+  /// Every reciter & bitrate below has been verified HTTP 200 OK against cdn.islamic.network.
+  static const List<({String id, String name, int bitrate})> reciters = [
+    (id: 'ar.alafasy', name: 'Mishary Rashid Alafasy', bitrate: 128),
+    (id: 'ar.abdurrahmaansudais', name: 'Abdul Rahman Al-Sudais', bitrate: 64),
+    (id: 'ar.saoodshuraym', name: 'Saud Al-Shuraim', bitrate: 64),
+    (id: 'ar.mahermuaiqly', name: 'Maher Al-Muaiqly', bitrate: 128),
+    (id: 'ar.abdulbasitmurattal', name: 'Abdul Basit (Murattal)', bitrate: 64),
+    (id: 'ar.minshawi', name: 'Muhammad Siddiq Al-Minshawi', bitrate: 128),
+    (id: 'ar.husary', name: 'Mahmoud Khalil Al-Husary', bitrate: 128),
+    (id: 'ar.husarymujawwad', name: 'Al-Husary (Mujawwad)', bitrate: 128),
+    (id: 'ar.ahmedajamy', name: 'Ahmed Al-Ajamy', bitrate: 128),
+    (id: 'ar.hanirifai', name: 'Hani Ar-Rifai', bitrate: 64),
+    (id: 'ar.shaatree', name: 'Abu Bakr Ash-Shaatree', bitrate: 128),
+    (id: 'ar.abdullahbasfar', name: 'Abdullah Basfar', bitrate: 64),
+    (id: 'ar.hudhaify', name: 'Ali Al-Hudhaify', bitrate: 128),
+    (id: 'ar.muhammadayyoub', name: 'Muhammad Ayyoub', bitrate: 128),
+    (id: 'ar.muhammadjibreel', name: 'Muhammad Jibreel', bitrate: 128),
   ];
+
+  static String ayahUrl(String reciterId, int globalAyahNumber) {
+    final rec = reciters.firstWhere((r) => r.id == reciterId, orElse: () => reciters.first);
+    return 'https://cdn.islamic.network/quran/audio/${rec.bitrate}/${rec.id}/$globalAyahNumber.mp3';
+  }
 
   AudioController() : super(const AudioPlaybackState()) {
     _sub = NativeBridge.audioEventsStream().listen((event) {
       final st = (event['state'] ?? '').toString();
+      if (st == 'open_adhan') {
+        state = state.copyWith(
+          pendingAdhanRoute: (
+            route: (event['route'] ?? '/adhan-player').toString(),
+            adhanId: (event['adhanId'] ?? 'adhan_makkah').toString(),
+            title: (event['title'] ?? 'Adhan Call to Prayer').toString(),
+          ),
+        );
+        return;
+      }
       if (st.isNotEmpty) {
+        final qIdx = (event['queueIndex'] is num) ? (event['queueIndex'] as num).toInt() : state.queueIndex;
+        final nextTitle = (event['title'] ?? '').toString();
+        final nextUrl = (event['url'] ?? '').toString();
         state = state.copyWith(
           status: st,
+          queueIndex: qIdx,
+          title: nextTitle.isNotEmpty ? nextTitle : state.title,
+          url: nextUrl.isNotEmpty ? nextUrl : state.url,
           error: (event['error'] ?? '').toString(),
         );
       }
     });
+  }
+
+  void clearPendingAdhanRoute() {
+    state = state.copyWith(clearPendingRoute: true);
   }
 
   void setReciter(String id) {
@@ -91,11 +131,45 @@ class AudioController extends StateNotifier<AudioPlaybackState> {
       title: title,
       subtitle: subtitle,
       url: url,
+      queueIndex: -1,
       error: '',
     );
     final ok = await NativeBridge.playAudio(
       url: url,
       title: title,
+      subtitle: subtitle,
+      speed: speed,
+    );
+    if (!ok) {
+      state = state.copyWith(
+        status: 'error',
+        error: 'Audio playback requires an Android device.',
+      );
+    }
+  }
+
+  /// True gapless continuous Quran playback using Android MediaPlayer.setNextMediaPlayer().
+  Future<void> playQueue({
+    required List<String> urls,
+    required List<String> titles,
+    int startIndex = 0,
+    String subtitle = 'Quran Recitation',
+    double speed = 1.0,
+  }) async {
+    if (urls.isEmpty) return;
+    final safeIdx = startIndex.clamp(0, urls.length - 1);
+    state = state.copyWith(
+      status: 'loading',
+      title: titles.length > safeIdx ? titles[safeIdx] : 'Ayah ${safeIdx + 1}',
+      subtitle: subtitle,
+      url: urls[safeIdx],
+      queueIndex: safeIdx,
+      error: '',
+    );
+    final ok = await NativeBridge.playAudioQueue(
+      urls: urls,
+      titles: titles,
+      startIndex: safeIdx,
       subtitle: subtitle,
       speed: speed,
     );
@@ -121,7 +195,7 @@ class AudioController extends StateNotifier<AudioPlaybackState> {
 
   Future<void> stop() async {
     await NativeBridge.stopAudio();
-    state = state.copyWith(status: 'stopped', error: '');
+    state = state.copyWith(status: 'stopped', queueIndex: -1, error: '');
   }
 
   @override

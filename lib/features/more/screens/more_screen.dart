@@ -12,10 +12,12 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n(ref.watch(settingsProvider).appLanguage);
     final entries = [
+      (Icons.explore, 'Explore Islamic Hub (Free)', 'Academy, series, khutbahs & reflections', '/explore'),
+      (Icons.auto_awesome_outlined, 'Quranic Surah Stories', 'All 114 illustrated story cards', '/surah-stories'),
       (Icons.search, 'Unified Islamic Search', 'Quran, Hadith, Duas & 99 Names', '/search'),
-      (Icons.auto_awesome_outlined, 'Ask Salah Plus', 'Verified Islamic knowledge assistant', '/ask'),
+      (Icons.auto_awesome, 'Ask Salah Plus (Unlimited Free)', 'Verified Islamic knowledge assistant', '/ask'),
       (Icons.bookmark_outline, 'Quick Bookmarks & Notes', 'Saved ayahs, duas, prayers & notes', '/bookmarks'),
-      (Icons.play_circle_outline, 'Adhan Visual Experience', '5-scene Makkah & Madinah Adhan player', '/adhan-player'),
+      (Icons.play_circle_outline, 'Adhan Visual Experience', '5-scene lock-screen Adhan wallpaper', '/adhan-player'),
       (Icons.notifications_active_outlined, 'Adhan & Daily Hadith Alerts', '8 Adhan voices, custom MP3 & health', '/adhan'),
       (Icons.palette_outlined, 'Appearance & Themes', '7 luxury themes, dynamic bg & accessibility', '/settings/appearance'),
       (Icons.language, 'Languages & Reading', 'EN, HI, AR, UR, BN + transliteration', '/settings/language'),

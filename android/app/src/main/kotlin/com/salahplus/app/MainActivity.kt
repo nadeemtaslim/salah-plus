@@ -169,6 +169,38 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(true)
                     }
+                    "playAudioQueue" -> {
+                        val urls = ArrayList(call.argument<List<String>>("urls") ?: emptyList())
+                        val titles = ArrayList(call.argument<List<String>>("titles") ?: emptyList())
+                        val startIndex = call.argument<Int>("startIndex") ?: 0
+                        val subtitle = call.argument<String>("subtitle") ?: "Quran Recitation"
+                        val speed = (call.argument<Double>("speed") ?: 1.0).toFloat()
+                        val intent = Intent(this, AdhanAudioService::class.java).apply {
+                            action = AdhanAudioService.ACTION_PLAY_QUEUE
+                            putStringArrayListExtra("urls", urls)
+                            putStringArrayListExtra("titles", titles)
+                            putExtra("startIndex", startIndex)
+                            putExtra("subtitle", subtitle)
+                            putExtra("speed", speed)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(intent)
+                        } else {
+                            startService(intent)
+                        }
+                        result.success(true)
+                    }
+                    "consumeLaunchRoute" -> {
+                        val route = intent?.getStringExtra("launch_route")
+                        if (!route.isNullOrBlank()) {
+                            val adhanId = intent?.getStringExtra("adhan_id") ?: "adhan_makkah"
+                            val adhanTitle = intent?.getStringExtra("adhan_title") ?: "Adhan Call to Prayer"
+                            intent?.removeExtra("launch_route")
+                            result.success(mapOf("route" to route, "adhanId" to adhanId, "title" to adhanTitle))
+                        } else {
+                            result.success(null)
+                        }
+                    }
                     "pauseAudio" -> {
                         startService(Intent(this, AdhanAudioService::class.java).apply { action = AdhanAudioService.ACTION_PAUSE })
                         result.success(true)
@@ -323,6 +355,25 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra("launch_route")
+        if (!route.isNullOrBlank()) {
+            val adhanId = intent.getStringExtra("adhan_id") ?: "adhan_makkah"
+            val adhanTitle = intent.getStringExtra("adhan_title") ?: "Adhan Call to Prayer"
+            AdhanAudioService.eventSink?.success(
+                mapOf(
+                    "state" to "open_adhan",
+                    "route" to route,
+                    "adhanId" to adhanId,
+                    "title" to adhanTitle
+                )
+            )
+            intent.removeExtra("launch_route")
+        }
     }
 
     @Deprecated("Deprecated in Java")

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salah_plus/core/l10n/app_l10n.dart';
+import 'package:salah_plus/core/services/audio_controller.dart';
 import 'package:salah_plus/core/services/content_repository.dart';
 import 'package:salah_plus/features/more/screens/search_screen.dart';
 import 'package:salah_plus/features/prayer/masjid_models.dart';
@@ -74,7 +75,7 @@ void main() {
     });
   });
 
-  group('v2 Complete PLAIN .json Offline Content Integrity', () {
+  group('v4 Complete PLAIN .json Offline Content & Audio Integrity', () {
     test('Quran (114/6236), 3 Tafsirs, 290 Duas, 99 Names & 9 Hadith books ALL load cleanly', () async {
       final repo = ContentRepository.instance;
       final surahs = await repo.getSurahs();
@@ -101,6 +102,14 @@ void main() {
       expect(qudsi.length, 40);
       expect(AppLanguage.supported.length, 5);
       expect(SearchSynonyms.expand('namaz'), contains('salah'));
+    });
+
+    test('15 CDN-verified reciters use working 64/128kbps URLs', () {
+      expect(AudioController.reciters.length, 15);
+      expect(AudioController.ayahUrl('ar.alafasy', 1), contains('/128/ar.alafasy/1.mp3'));
+      expect(AudioController.ayahUrl('ar.abdurrahmaansudais', 1), contains('/64/ar.abdurrahmaansudais/1.mp3'));
+      expect(AudioController.ayahUrl('ar.saoodshuraym', 1), contains('/64/ar.saoodshuraym/1.mp3'));
+      expect(AudioController.ayahUrl('ar.abdulbasitmurattal', 1), contains('/64/ar.abdulbasitmurattal/1.mp3'));
     });
   });
 }

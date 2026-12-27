@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/app_l10n.dart';
+import '../../../core/services/audio_controller.dart';
 import '../../../core/services/content_repository.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../core/services/update_checker.dart';
@@ -100,94 +101,132 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       (Icons.volunteer_activism_outlined, l.tr('dua'), '/dua'),
       (Icons.explore_outlined, l.tr('qibla'), '/qibla'),
       (Icons.radio_button_checked, l.tr('tasbih'), '/tasbih'),
-      (Icons.library_books_outlined, l.tr('tafsir'), '/tafsir'),
+      (Icons.auto_awesome_outlined, 'Stories', '/surah-stories'),
+      (Icons.school_outlined, 'Courses', '/learn-languages'),
       (Icons.mosque_outlined, l.tr('my_masjid'), '/masjid'),
       (Icons.calendar_month_outlined, l.tr('calendar'), '/calendar'),
-      (Icons.translate_outlined, 'Arabic/Urdu', '/learn-languages'),
-      (Icons.self_improvement_outlined, 'Wazifa', '/wazifa'),
-      (Icons.music_note_outlined, 'Naat & Zikr', '/naat-meditation'),
+      (Icons.check_circle_outline, 'Track', '/tracker'),
+      (Icons.explore, 'Explore', '/explore'),
       (Icons.history_edu_outlined, 'Wakiya', '/wakiya'),
     ];
+
+    // Listen for live lock-screen Adhan alarm launches while app is open
+    ref.listen(audioControllerProvider, (prev, next) {
+      final p = next.pendingAdhanRoute;
+      if (p != null) {
+        ref.read(audioControllerProvider.notifier).clearPendingAdhanRoute();
+        final q = '?id=${Uri.encodeComponent(p.adhanId)}&title=${Uri.encodeComponent(p.title)}';
+        context.push('${p.route}$q');
+      }
+    });
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            // Top Branding & Greeting Header with Haji Nadeem Taslim credit
+            // Top Branding (2 clean lines!) & Actions
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'SALAH PLUS  ',
-                              style: TextStyle(
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? SalahColors.champagneGold
-                                    : SalahColors.deepEmerald,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                            const TextSpan(
-                              text: 'By Haji Nadeem Taslim',
-                              style: TextStyle(
-                                color: SalahColors.champagneGold,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        'SALAH PLUS',
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? SalahColors.champagneGold
+                              : SalahColors.deepEmerald,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.8,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        s.userName.isEmpty ? l.tr('greeting') : '${l.tr('greeting')}, ${s.userName}',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 21),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 14, color: SalahColors.champagneGold),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              '${s.cityName} • ${hijri.format()}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 1),
+                      const Text(
+                        'By Haji Nadeem Taslim',
+                        style: TextStyle(
+                          color: SalahColors.champagneGold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   tooltip: 'Quick Bookmarks',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.bookmark_rounded, color: SalahColors.champagneGold),
                   onPressed: () => context.push('/bookmarks'),
                 ),
                 IconButton(
                   tooltip: 'Unified Search',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.search),
                   onPressed: () => context.push('/search'),
                 ),
                 IconButton(
                   tooltip: 'Adhan & Health',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.notifications_active_outlined),
                   onPressed: () => context.push('/adhan'),
                 ),
                 IconButton(
                   tooltip: 'Settings',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.settings_outlined),
                   onPressed: () => context.push('/settings/appearance'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              s.userName.isEmpty ? l.tr('greeting') : '${l.tr('greeting')}, ${s.userName}',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 21),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 14, color: SalahColors.champagneGold),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${s.cityName}, ${s.stateName}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(99),
+                  onTap: () => context.push('/calendar'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: SalahColors.champagneGold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_month_outlined, size: 12, color: SalahColors.champagneGold),
+                        const SizedBox(width: 4),
+                        Text(
+                          hijri.format(),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -263,6 +302,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         SourceBadge(
                           label: masjid != null ? (isExpired ? 'Expired' : masjid.name) : 'Calculated',
                           warning: isExpired,
+                          onDark: true,
                         ),
                       ],
                     ),
@@ -280,7 +320,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${l.tr('waqt')}: ${fmtTime(next.row.waqt)}  •  ${l.tr('jamaat')}: ${fmtTime(next.row.jamaat)}',
+                                next.row.jamaat != null
+                                    ? '${l.tr('waqt')}: ${fmtTime(next.row.waqt)}  •  ${l.tr('jamaat')}: ${fmtTime(next.row.jamaat)}'
+                                    : '${l.tr('waqt')}: ${fmtTime(next.row.waqt)}',
                                 style: const TextStyle(color: SalahColors.softGold, fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                             ],

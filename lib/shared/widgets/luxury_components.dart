@@ -93,19 +93,26 @@ class SectionHeader extends StatelessWidget {
 class SourceBadge extends StatelessWidget {
   final String label;
   final bool warning;
+  final bool onDark;
 
-  const SourceBadge({super.key, required this.label, this.warning = false});
+  const SourceBadge({
+    super.key,
+    required this.label,
+    this.warning = false,
+    this.onDark = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = onDark || Theme.of(context).brightness == Brightness.dark;
     final bg = warning
-        ? SalahColors.warningAmber.withValues(alpha: 0.14)
-        : SalahColors.champagneGold.withValues(alpha: 0.16);
+        ? SalahColors.warningAmber.withValues(alpha: isDark ? 0.24 : 0.14)
+        : (onDark
+            ? Colors.black.withValues(alpha: 0.42)
+            : SalahColors.champagneGold.withValues(alpha: 0.16));
     final fg = warning
-        ? SalahColors.warningAmber
-        : (Theme.of(context).brightness == Brightness.dark
-            ? SalahColors.softGold
-            : SalahColors.deepEmerald);
+        ? (isDark ? const Color(0xFFFFD166) : SalahColors.warningAmber)
+        : (isDark ? SalahColors.softGold : SalahColors.deepEmerald);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -113,8 +120,8 @@ class SourceBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
           color: warning
-              ? SalahColors.warningAmber.withValues(alpha: 0.35)
-              : SalahColors.champagneGold.withValues(alpha: 0.45),
+              ? SalahColors.warningAmber.withValues(alpha: 0.55)
+              : SalahColors.champagneGold.withValues(alpha: onDark ? 0.72 : 0.45),
         ),
       ),
       child: Row(
