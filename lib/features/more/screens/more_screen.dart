@@ -40,7 +40,7 @@ class MoreScreen extends ConsumerWidget {
                 child: Image.asset('assets/images/app_icon.png', width: 48, height: 48),
               ),
               title: const Text('SALAH PLUS', style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-              subtitle: const Text('One App for Every Muslim • 100% Free Forever', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              subtitle: const Text('By Haji Nadeem Taslim • Free Forever', style: TextStyle(color: Colors.white70, fontSize: 12)),
             ),
           ),
           const SizedBox(height: 12),

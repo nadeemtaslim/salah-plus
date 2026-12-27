@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/content_repository.dart';
 import '../../core/services/local_db.dart';
 import '../../core/services/native_bridge.dart';
 import '../../core/services/settings_provider.dart';
@@ -78,7 +79,6 @@ String fmtTime(DateTime? dt) {
 String fmtHHMM(DateTime dt) =>
     '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
-/// Finds next upcoming prayer row (excluding sunrise) and countdown duration.
 ({ResolvedPrayerRow row, Duration remaining, bool isTomorrow}) nextPrayerOf(
   List<ResolvedPrayerRow> rows,
   DateTime now,
@@ -95,7 +95,8 @@ String fmtHHMM(DateTime dt) =>
   return (row: fajr, remaining: tomorrow.difference(now), isTomorrow: true);
 }
 
-/// Syncs upcoming exact alarms and Android Home Screen Widgets.
+/// Syncs upcoming exact alarms WITH REAL OFFLINE ADHAN AUDIO,
+/// a 7-day rolling Daily Motivational Hadith notification, AND Home Screen Widgets.
 Future<void> syncAlarmsAndWidgets({
   required List<ResolvedPrayerRow> rows,
   required AppSettings settings,
@@ -107,17 +108,20 @@ Future<void> syncAlarmsAndWidgets({
   final alarms = <Map<String, dynamic>>[];
   var id = 1001;
   final leaveOffset = settings.walkMinutesToMasjid + settings.prepMinutesToMasjid;
+  final adhanAudio = settings.resolvedAdhanUrl;
 
   for (final r in rows) {
     if (r.isSunrise) continue;
     final waqt = r.waqt;
     if (waqt != null && waqt.isAfter(now)) {
+      final useFajrAdhan = r.key == 'fajr' && settings.selectedAdhan != 'custom' && settings.selectedAdhan != 'silent';
       alarms.add({
         'id': id++,
         'triggerAtMs': waqt.millisecondsSinceEpoch,
-        'title': '${r.label} Waqt Has Begun',
-        'body': '${settings.cityName} • ${fmtTime(waqt)} (${r.sourceLabel})',
-        'channel': 'waqt_channel',
+        'title': '${r.label} Prayer Time (${fmtTime(waqt)})',
+        'body': '${settings.cityName} • ${r.sourceLabel}',
+        'channel': 'adhan_channel',
+        'audioUrl': useFajrAdhan ? 'raw://adhan_fajr' : adhanAudio,
         'vibrate': true,
       });
     }
@@ -126,9 +130,10 @@ Future<void> syncAlarmsAndWidgets({
       alarms.add({
         'id': id++,
         'triggerAtMs': azan.millisecondsSinceEpoch,
-        'title': '${r.label} Azan',
+        'title': '${r.label} Local Azan',
         'body': 'Local masjid Azan at ${fmtTime(azan)}',
         'channel': 'adhan_channel',
+        'audioUrl': adhanAudio,
         'vibrate': true,
       });
     }
@@ -147,6 +152,55 @@ Future<void> syncAlarmsAndWidgets({
         });
       }
     }
+  }
+
+  // Also schedule tomorrow's calculated Fajr..Isha so alarms survive midnight seamlessly!
+  final tomorrow = now.add(const Duration(days: 1));
+  final tCalc = PrayerCalculator.calculate(
+    date: tomorrow,
+    latitude: settings.latitude,
+    longitude: settings.longitude,
+    utcOffsetHours: settings.utcOffsetHours,
+    methodId: settings.calculationMethod,
+    asrSchool: settings.asrSchool,
+    adjustments: settings.prayerMinuteAdjustments,
+  );
+  for (final k in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+    final t = tCalc.waqtFor(k);
+    alarms.add({
+      'id': id++,
+      'triggerAtMs': t.millisecondsSinceEpoch,
+      'title': '${k[0].toUpperCase()}${k.substring(1)} Prayer Time (${fmtTime(t)})',
+      'body': '${settings.cityName} • Salah Plus by Haji Nadeem Taslim',
+      'channel': 'adhan_channel',
+      'audioUrl': (k == 'fajr' && settings.selectedAdhan != 'custom' && settings.selectedAdhan != 'silent')
+          ? 'raw://adhan_fajr'
+          : adhanAudio,
+      'vibrate': true,
+    });
+  }
+
+  // Schedule 7-day rolling Daily Motivational Hadith notification!
+  if (settings.dailyHadithEnabled) {
+    try {
+      final nawawi = await ContentRepository.instance.getHadiths('nawawi');
+      if (nawawi.isNotEmpty) {
+        for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+          final targetDay = DateTime(now.year, now.month, now.day + dayOffset, settings.dailyHadithHour, 0);
+          if (!targetDay.isAfter(now)) continue;
+          final h = nawawi[(now.day + dayOffset) % nawawi.length];
+          final snippet = h.textFor(settings.hadithTranslationLang).replaceAll('\n', ' ');
+          alarms.add({
+            'id': 2001 + dayOffset,
+            'triggerAtMs': targetDay.millisecondsSinceEpoch,
+            'title': 'Hadith of the Day • Nawawi #${h.num}',
+            'body': snippet.length > 180 ? '${snippet.substring(0, 180)}…' : snippet,
+            'channel': 'waqt_channel',
+            'vibrate': false,
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   await NativeBridge.scheduleAlarms(alarms);

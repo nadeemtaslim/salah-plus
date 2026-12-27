@@ -21,10 +21,14 @@ class AppSettings {
   final String stateName;
   final String countryName;
   final double utcOffsetHours;
-  final String calculationMethod; // karachi, mwl, ummAlQura, egypt, isna, custom
-  final String asrSchool; // hanafi, standard
+  final String calculationMethod;
+  final String asrSchool;
   final int hijriOffsetDays;
-  final String selectedAdhan;
+  final String selectedAdhan; // adhan_makkah, adhan_madinah, adhan_fajr, adhan_short, custom, silent
+  final String? customAdhanUri;
+  final String? customAdhanName;
+  final bool dailyHadithEnabled;
+  final int dailyHadithHour;
   final int walkMinutesToMasjid;
   final int prepMinutesToMasjid;
   final Map<String, int> prayerMinuteAdjustments;
@@ -32,9 +36,11 @@ class AppSettings {
   final int lastSurah;
   final int lastAyah;
   final int dailyQuranGoalAyahs;
-  final String prayerMode; // verified, scanner, manual, calculated, hybrid
+  final String prayerMode;
   final String? selectedMasjidId;
   final bool wifiOnlyDownloads;
+  final String updateRepoOwner; // Main repository: nadeemtaslim
+  final String updateRepoName; // salah-plus
 
   const AppSettings({
     this.appLanguage = 'en',
@@ -58,7 +64,11 @@ class AppSettings {
     this.calculationMethod = 'karachi',
     this.asrSchool = 'hanafi',
     this.hijriOffsetDays = 0,
-    this.selectedAdhan = 'makkah_full',
+    this.selectedAdhan = 'adhan_makkah',
+    this.customAdhanUri,
+    this.customAdhanName,
+    this.dailyHadithEnabled = true,
+    this.dailyHadithHour = 8,
     this.walkMinutesToMasjid = 10,
     this.prepMinutesToMasjid = 5,
     this.prayerMinuteAdjustments = const {
@@ -76,7 +86,17 @@ class AppSettings {
     this.prayerMode = 'hybrid',
     this.selectedMasjidId,
     this.wifiOnlyDownloads = true,
+    this.updateRepoOwner = 'nadeemtaslim',
+    this.updateRepoName = 'salah-plus',
   });
+
+  String get resolvedAdhanUrl {
+    if (selectedAdhan == 'silent') return '';
+    if (selectedAdhan == 'custom' && customAdhanUri != null && customAdhanUri!.isNotEmpty) {
+      return customAdhanUri!;
+    }
+    return 'raw://$selectedAdhan';
+  }
 
   AppSettings copyWith({
     String? appLanguage,
@@ -101,6 +121,10 @@ class AppSettings {
     String? asrSchool,
     int? hijriOffsetDays,
     String? selectedAdhan,
+    String? customAdhanUri,
+    String? customAdhanName,
+    bool? dailyHadithEnabled,
+    int? dailyHadithHour,
     int? walkMinutesToMasjid,
     int? prepMinutesToMasjid,
     Map<String, int>? prayerMinuteAdjustments,
@@ -112,6 +136,8 @@ class AppSettings {
     String? selectedMasjidId,
     bool clearMasjidId = false,
     bool? wifiOnlyDownloads,
+    String? updateRepoOwner,
+    String? updateRepoName,
   }) {
     return AppSettings(
       appLanguage: appLanguage ?? this.appLanguage,
@@ -138,6 +164,10 @@ class AppSettings {
       asrSchool: asrSchool ?? this.asrSchool,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
       selectedAdhan: selectedAdhan ?? this.selectedAdhan,
+      customAdhanUri: customAdhanUri ?? this.customAdhanUri,
+      customAdhanName: customAdhanName ?? this.customAdhanName,
+      dailyHadithEnabled: dailyHadithEnabled ?? this.dailyHadithEnabled,
+      dailyHadithHour: dailyHadithHour ?? this.dailyHadithHour,
       walkMinutesToMasjid: walkMinutesToMasjid ?? this.walkMinutesToMasjid,
       prepMinutesToMasjid: prepMinutesToMasjid ?? this.prepMinutesToMasjid,
       prayerMinuteAdjustments:
@@ -150,6 +180,8 @@ class AppSettings {
       selectedMasjidId:
           clearMasjidId ? null : (selectedMasjidId ?? this.selectedMasjidId),
       wifiOnlyDownloads: wifiOnlyDownloads ?? this.wifiOnlyDownloads,
+      updateRepoOwner: updateRepoOwner ?? this.updateRepoOwner,
+      updateRepoName: updateRepoName ?? this.updateRepoName,
     );
   }
 }
@@ -191,7 +223,11 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       calculationMethod: sp.getString('calc_method') ?? 'karachi',
       asrSchool: sp.getString('asr_school') ?? 'hanafi',
       hijriOffsetDays: sp.getInt('hijri_offset') ?? 0,
-      selectedAdhan: sp.getString('selected_adhan') ?? 'makkah_full',
+      selectedAdhan: sp.getString('selected_adhan') ?? 'adhan_makkah',
+      customAdhanUri: sp.getString('custom_adhan_uri'),
+      customAdhanName: sp.getString('custom_adhan_name'),
+      dailyHadithEnabled: sp.getBool('daily_hadith_enabled') ?? true,
+      dailyHadithHour: sp.getInt('daily_hadith_hour') ?? 8,
       walkMinutesToMasjid: sp.getInt('walk_min') ?? 10,
       prepMinutesToMasjid: sp.getInt('prep_min') ?? 5,
       prayerMinuteAdjustments: adj,
@@ -202,6 +238,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       prayerMode: sp.getString('prayer_mode') ?? 'hybrid',
       selectedMasjidId: sp.getString('selected_masjid_id'),
       wifiOnlyDownloads: sp.getBool('wifi_only_dl') ?? true,
+      updateRepoOwner: sp.getString('update_repo_owner') ?? 'nadeemtaslim',
+      updateRepoName: sp.getString('update_repo_name') ?? 'salah-plus',
     );
   }
 
@@ -231,6 +269,14 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     await sp.setString('asr_school', next.asrSchool);
     await sp.setInt('hijri_offset', next.hijriOffsetDays);
     await sp.setString('selected_adhan', next.selectedAdhan);
+    if (next.customAdhanUri != null) {
+      await sp.setString('custom_adhan_uri', next.customAdhanUri!);
+    }
+    if (next.customAdhanName != null) {
+      await sp.setString('custom_adhan_name', next.customAdhanName!);
+    }
+    await sp.setBool('daily_hadith_enabled', next.dailyHadithEnabled);
+    await sp.setInt('daily_hadith_hour', next.dailyHadithHour);
     await sp.setInt('walk_min', next.walkMinutesToMasjid);
     await sp.setInt('prep_min', next.prepMinutesToMasjid);
     await sp.setString('theme_preset', next.themePreset.key);
@@ -244,6 +290,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       await sp.remove('selected_masjid_id');
     }
     await sp.setBool('wifi_only_dl', next.wifiOnlyDownloads);
+    await sp.setString('update_repo_owner', next.updateRepoOwner);
+    await sp.setString('update_repo_name', next.updateRepoName);
     for (final entry in next.prayerMinuteAdjustments.entries) {
       await sp.setInt('adj_${entry.key}', entry.value);
     }

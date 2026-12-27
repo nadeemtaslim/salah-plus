@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -105,8 +103,7 @@ class HadithEntry {
   final String? ur;
   final String? bn;
   final String? hi;
-  final Map<String, dynamic> reference;
-  final List<dynamic> grades;
+  final String gradeLabel;
 
   const HadithEntry({
     required this.num,
@@ -115,8 +112,7 @@ class HadithEntry {
     this.ur,
     this.bn,
     this.hi,
-    this.reference = const {},
-    this.grades = const [],
+    this.gradeLabel = 'Refer to edition',
   });
 
   String textFor(String lang) {
@@ -149,26 +145,16 @@ class HadithEntry {
     }
   }
 
-  String get gradeLabel {
-    if (grades.isEmpty) return 'Refer to edition';
-    final g = grades.first;
-    if (g is Map) {
-      final name = g['name'] ?? '';
-      final grade = g['grade'] ?? '';
-      return '$grade${name.toString().isNotEmpty ? ' ($name)' : ''}';
-    }
-    return g.toString();
-  }
-
   factory HadithEntry.fromJson(Map<String, dynamic> j) => HadithEntry(
-        num: j['num'].toString(),
-        ar: j['ara'] as String?,
-        en: j['eng'] as String?,
-        ur: j['urd'] as String?,
-        bn: j['ben'] as String?,
-        hi: j['hin'] as String?,
-        reference: (j['reference'] as Map?)?.cast<String, dynamic>() ?? {},
-        grades: (j['grades'] as List?) ?? [],
+        num: (j['n'] ?? j['num'] ?? '').toString(),
+        ar: (j['ara'] ?? j['ar']) as String?,
+        en: (j['eng'] ?? j['en']) as String?,
+        ur: (j['urd'] ?? j['ur']) as String?,
+        bn: (j['ben'] ?? j['bn']) as String?,
+        hi: (j['hin'] ?? j['hi']) as String?,
+        gradeLabel: (j['g'] as String?)?.isNotEmpty == true
+            ? j['g'] as String
+            : 'Authentic Collection',
       );
 }
 
@@ -208,11 +194,11 @@ class DuaItem {
   String translationFor(String lang) {
     switch (lang) {
       case 'hi':
-        return hi;
+        return hi.isNotEmpty ? hi : en;
       case 'ur':
-        return ur;
+        return ur.isNotEmpty ? ur : en;
       case 'bn':
-        return bn;
+        return bn.isNotEmpty ? bn : en;
       case 'ar':
         return ar;
       default:
@@ -222,24 +208,34 @@ class DuaItem {
 
   factory DuaItem.fromJson(Map<String, dynamic> j) => DuaItem(
         id: j['id'].toString(),
-        category: j['category'] ?? 'General',
-        title: j['title'] ?? '',
-        type: j['type'] ?? 'Quranic Dua',
-        source: j['source'] ?? '',
-        grade: j['grade'] ?? '',
-        recommendedTime: j['recommended_time'] ?? 'Anytime',
+        category: (j['category'] ?? 'General').toString(),
+        title: (j['title'] ?? '').toString(),
+        type: (j['type'] ?? 'Quranic Dua').toString(),
+        source: (j['source'] ?? '').toString(),
+        grade: (j['grade'] ?? '').toString(),
+        recommendedTime: (j['recommended_time'] ?? 'Anytime').toString(),
         repetitions: (j['repetitions'] as num?)?.toInt() ?? 1,
-        ar: j['ar'] ?? '',
-        en: j['en'] ?? '',
-        hi: j['hi'] ?? j['en'] ?? '',
-        ur: j['ur'] ?? j['en'] ?? '',
-        bn: j['bn'] ?? j['en'] ?? '',
-        tr: j['tr'] ?? '',
+        ar: (j['ar'] ?? '').toString(),
+        en: (j['en'] ?? '').toString(),
+        hi: (j['hi'] ?? j['en'] ?? '').toString(),
+        ur: (j['ur'] ?? j['en'] ?? '').toString(),
+        bn: (j['bn'] ?? j['en'] ?? '').toString(),
+        tr: (j['tr'] ?? '').toString(),
       );
 }
 
-/// Offline-first repository serving all SHA-256 verified bundled assets
-/// (114 Surahs / 6,236 Ayahs in AR, EN, HI, UR, BN, Transliteration + 99 Names + Hadith + Duas + Taskhir + Locations).
+List<dynamic> _parseJsonList(String raw) => jsonDecode(raw) as List<dynamic>;
+
+List<HadithEntry> _parseHadithList(String raw) {
+  final list = jsonDecode(raw) as List<dynamic>;
+  return list
+      .map((e) => HadithEntry.fromJson((e as Map).cast<String, dynamic>()))
+      .toList();
+}
+
+/// Offline-first repository using PLAIN .json assets (fixing Android aapt2 .gz stripping!).
+/// Bundles COMPLETE 114-surah Quran, 9 complete Hadith books (36,472+ hadiths),
+/// complete Hisnul Muslim (266) + Quranic Duas (24), 99 Names, and 3 complete 114-surah Tafsirs.
 class ContentRepository {
   ContentRepository._();
   static final ContentRepository instance = ContentRepository._();
@@ -247,126 +243,148 @@ class ContentRepository {
   List<SurahMeta>? _surahs;
   List<List<QuranAyah>>? _uthmani;
   final Map<String, List<List<String>>> _translations = {};
+  final Map<String, List<List<String>>> _tafsirs = {};
   List<LocationEntry>? _locations;
   List<Map<String, dynamic>>? _names99;
-  List<DuaItem>? _quranicDuas;
+  List<DuaItem>? _allDuas;
   List<Map<String, dynamic>>? _taskhir;
   final Map<String, List<HadithEntry>> _hadiths = {};
 
-  static List<int> _decodeGzip(Uint8List bytes) {
-    if (!kIsWeb) {
-      try {
-        return gzip.decode(bytes);
-      } catch (_) {}
-    }
-    return const GZipDecoder().decodeBytes(bytes);
-  }
-
-  Future<dynamic> _loadGzJson(String assetPath) async {
-    final bd = await rootBundle.load(assetPath);
-    final raw = bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
-    final decoded = _decodeGzip(raw);
-    return jsonDecode(utf8.decode(decoded));
-  }
-
-  Future<dynamic> _loadJson(String assetPath) async {
+  Future<List<dynamic>> _loadJsonList(String assetPath) async {
     final str = await rootBundle.loadString(assetPath);
-    return jsonDecode(str);
+    if (str.length > 500000) {
+      return await compute(_parseJsonList, str);
+    }
+    return jsonDecode(str) as List<dynamic>;
   }
 
   Future<List<SurahMeta>> getSurahs() async {
     if (_surahs != null) return _surahs!;
-    final list = await _loadJson('assets/data/quran_surahs.json') as List;
-    _surahs = list.map((e) => SurahMeta.fromJson(e)).toList();
+    final list = await _loadJsonList('assets/data/quran_surahs.json');
+    _surahs = list
+        .map((e) => SurahMeta.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
     return _surahs!;
   }
 
   Future<List<QuranAyah>> getSurahAyahs(int surahNumber) async {
     if (_uthmani == null) {
-      final list = await _loadGzJson('assets/data/quran_uthmani.json.gz') as List;
+      final list = await _loadJsonList('assets/data/quran_uthmani.json');
       _uthmani = list.map((s) {
-        final n = (s['n'] as num).toInt();
-        final ayahs = (s['a'] as List).map((a) {
+        final sm = (s as Map).cast<String, dynamic>();
+        final n = (sm['n'] as num).toInt();
+        final ayahs = (sm['a'] as List).map((a) {
+          final am = (a as Map).cast<String, dynamic>();
           return QuranAyah(
             surah: n,
-            numberInSurah: (a['i'] as num).toInt(),
-            globalNumber: (a['g'] as num).toInt(),
-            juz: (a['j'] as num).toInt(),
-            page: (a['p'] as num).toInt(),
-            hizbQuarter: (a['h'] as num).toInt(),
-            ruku: (a['r'] as num).toInt(),
-            manzil: (a['m'] as num).toInt(),
-            sajda: a['sj'] == 1,
-            arabic: a['t'] as String,
+            numberInSurah: (am['i'] as num).toInt(),
+            globalNumber: (am['g'] as num).toInt(),
+            juz: (am['j'] as num).toInt(),
+            page: (am['p'] as num).toInt(),
+            hizbQuarter: (am['h'] as num).toInt(),
+            ruku: (am['r'] as num).toInt(),
+            manzil: (am['m'] as num).toInt(),
+            sajda: am['sj'] == 1,
+            arabic: am['t'] as String,
           );
         }).toList();
         return ayahs;
       }).toList();
     }
-    return _uthmani![surahNumber - 1];
+    return _uthmani![(surahNumber - 1).clamp(0, 113)];
   }
 
   Future<List<String>> getSurahTranslation(String edition, int surahNumber) async {
     if (!_translations.containsKey(edition)) {
-      final assetMap = {
-        'en': 'assets/data/quran_en_sahih.json.gz',
-        'hi': 'assets/data/quran_hi_hindi.json.gz',
-        'ur': 'assets/data/quran_ur_jalandhry.json.gz',
-        'bn': 'assets/data/quran_bn_bengali.json.gz',
-        'tr': 'assets/data/quran_en_transliteration.json.gz',
+      const assetMap = {
+        'en': 'assets/data/quran_en_sahih.json',
+        'hi': 'assets/data/quran_hi_hindi.json',
+        'ur': 'assets/data/quran_ur_jalandhry.json',
+        'bn': 'assets/data/quran_bn_bengali.json',
+        'tr': 'assets/data/quran_en_transliteration.json',
       };
       final path = assetMap[edition] ?? assetMap['en']!;
-      final list = await _loadGzJson(path) as List;
+      final list = await _loadJsonList(path);
       _translations[edition] =
           list.map((s) => (s as List).map((e) => e.toString()).toList()).toList();
     }
-    return _translations[edition]![surahNumber - 1];
+    return _translations[edition]![(surahNumber - 1).clamp(0, 113)];
+  }
+
+  /// Complete 114-surah offline Tafsir (en, ar, ur).
+  Future<List<String>> getSurahTafsir(String lang, int surahNumber) async {
+    final key = (lang == 'ar' || lang == 'ur') ? lang : 'en';
+    if (!_tafsirs.containsKey(key)) {
+      const pathMap = {
+        'en': 'assets/data/tafsir_en_mukhtasar.json',
+        'ar': 'assets/data/tafsir_ar_muyassar.json',
+        'ur': 'assets/data/tafsir_ur_tazkirul.json',
+      };
+      final list = await _loadJsonList(pathMap[key]!);
+      _tafsirs[key] =
+          list.map((s) => (s as List).map((e) => e.toString()).toList()).toList();
+    }
+    return _tafsirs[key]![(surahNumber - 1).clamp(0, 113)];
   }
 
   Future<List<LocationEntry>> getLocations() async {
     if (_locations != null) return _locations!;
-    final list = await _loadJson('assets/data/locations.json') as List;
-    _locations = list.map((e) => LocationEntry.fromJson(e)).toList();
+    final list = await _loadJsonList('assets/data/locations.json');
+    _locations = list
+        .map((e) => LocationEntry.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
     return _locations!;
   }
 
   Future<List<Map<String, dynamic>>> getAsmaUlHusna() async {
     if (_names99 != null) return _names99!;
-    final list = await _loadJson('assets/data/asma_ul_husna.json') as List;
+    final list = await _loadJsonList('assets/data/asma_ul_husna.json');
     _names99 = list.map((e) => (e as Map).cast<String, dynamic>()).toList();
     return _names99!;
   }
 
+  /// Combined Quranic Duas (24) + Complete Hisnul Muslim (266) = 290 verified supplications!
   Future<List<DuaItem>> getQuranicDuas() async {
-    if (_quranicDuas != null) return _quranicDuas!;
-    final list = await _loadJson('assets/data/quranic_duas.json') as List;
-    _quranicDuas = list.map((e) => DuaItem.fromJson(e)).toList();
-    return _quranicDuas!;
+    if (_allDuas != null) return _allDuas!;
+    final qList = await _loadJsonList('assets/data/quranic_duas.json');
+    final hList = await _loadJsonList('assets/data/hisnul_muslim.json');
+    _allDuas = [
+      ...qList.map((e) => DuaItem.fromJson((e as Map).cast<String, dynamic>())),
+      ...hList.map((e) => DuaItem.fromJson((e as Map).cast<String, dynamic>())),
+    ];
+    return _allDuas!;
   }
 
   Future<List<Map<String, dynamic>>> getTaskhirVerses() async {
     if (_taskhir != null) return _taskhir!;
-    final list = await _loadJson('assets/data/taskhir_verses.json') as List;
+    final list = await _loadJsonList('assets/data/taskhir_verses.json');
     _taskhir = list.map((e) => (e as Map).cast<String, dynamic>()).toList();
     return _taskhir!;
   }
 
+  /// All 9 complete offline Hadith collections (36,472+ hadiths!).
   Future<List<HadithEntry>> getHadiths(String collection) async {
     if (_hadiths.containsKey(collection)) return _hadiths[collection]!;
-    final pathMap = {
-      'nawawi': 'assets/data/hadith_nawawi.json.gz',
-      'qudsi': 'assets/data/hadith_qudsi.json.gz',
-      'bukhari': 'assets/data/hadith_bukhari_starter.json.gz',
-      'muslim': 'assets/data/hadith_muslim_starter.json.gz',
+    const pathMap = {
+      'bukhari': 'assets/data/hadith_bukhari.json',
+      'muslim': 'assets/data/hadith_muslim.json',
+      'abudawud': 'assets/data/hadith_abudawud.json',
+      'tirmidhi': 'assets/data/hadith_tirmidhi.json',
+      'nasai': 'assets/data/hadith_nasai.json',
+      'ibnmajah': 'assets/data/hadith_ibnmajah.json',
+      'malik': 'assets/data/hadith_malik.json',
+      'nawawi': 'assets/data/hadith_nawawi.json',
+      'qudsi': 'assets/data/hadith_qudsi.json',
     };
     final path = pathMap[collection] ?? pathMap['nawawi']!;
-    final list = await _loadGzJson(path) as List;
-    final parsed = list.map((e) => HadithEntry.fromJson(e)).toList();
+    final raw = await rootBundle.loadString(path);
+    final parsed = raw.length > 500000
+        ? await compute(_parseHadithList, raw)
+        : _parseHadithList(raw);
     _hadiths[collection] = parsed;
     return parsed;
   }
 
-  /// Fast offline search across all 114 surahs / 6,236 ayahs in selected edition.
   Future<List<({int surah, int ayah, String text, String arabic})>> searchQuran(
     String query, {
     String edition = 'en',

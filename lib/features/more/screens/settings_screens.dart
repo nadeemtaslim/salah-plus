@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/services/local_db.dart';
 import '../../../core/services/settings_provider.dart';
+import '../../../core/services/update_checker.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../core/theme/salah_theme.dart';
 import '../../../shared/widgets/luxury_components.dart';
@@ -345,13 +346,14 @@ class SourcesLicensesScreen extends StatelessWidget {
   }
 }
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('About Salah Plus')),
+      appBar: AppBar(title: const Text('About & Credits')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -363,23 +365,56 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text('SALAH PLUS', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 2)),
-          const Text('One App for Every Muslim', textAlign: TextAlign.center, style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          const Text('By Haji Nadeem Taslim', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SalahColors.champagneGold)),
+          const Text('One App for Every Muslim', textAlign: TextAlign.center, style: TextStyle(fontSize: 13)),
           const SizedBox(height: 16),
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 1.0.0+1\nPackage: com.salahplus.app\n\n'
+                'Version: 2.0.0+2\n'
+                'Package: com.salahplus.app\n'
+                'Creator & Maintainer: Haji Nadeem Taslim\n'
+                'Main Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
                 'Strict Free Forever Policy:\n'
-                '• No Subscriptions\n'
-                '• No In-App Purchases\n'
-                '• No Ads or Ad SDKs\n'
-                '• No Mandatory Login\n'
-                '• No Selling Personal Data\n\n'
-                'Built with priority on accurate local masjid prayer schedules (especially Kolkata, West Bengal & India), authentic religious text integrity, offline reliability, and peaceful luxury design.',
-                style: TextStyle(height: 1.6),
+                '• No Subscriptions  • No IAP  • No Ads\n'
+                '• No Mandatory Login  • No Data Selling\n\n'
+                'Offline Library Included:\n'
+                '• Complete Holy Quran (114 Surahs / 6,236 Ayahs)\n'
+                '• 3 Complete 114-Surah Tafsirs (EN, AR, UR)\n'
+                '• 9 Complete Hadith Books (36,472+ Hadiths)\n'
+                '• 290 Duas (Quranic + Complete Hisnul Muslim)\n'
+                '• 4 Offline Adhan MP3 Recordings + Mobile MP3 Picker',
+                style: const TextStyle(height: 1.6),
               ),
             ),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final info = await AppUpdateService.checkForUpdates(
+                owner: s.updateRepoOwner,
+                repo: s.updateRepoName,
+              );
+              if (context.mounted) {
+                if (info == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('No release/update.json found yet on ${s.updateRepoOwner}/${s.updateRepoName}.')),
+                  );
+                } else if (info.hasUpdate) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Update ${info.latestVersion} available! ${info.notes}')),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('You are on the latest version (${info.currentVersion}).')),
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.system_update_outlined),
+            label: Text('Check Updates (${s.updateRepoOwner}/${s.updateRepoName})'),
           ),
         ],
       ),

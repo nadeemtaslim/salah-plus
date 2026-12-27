@@ -17,8 +17,12 @@ class DuaAzkarScreen extends ConsumerStatefulWidget {
 }
 
 class _DuaAzkarScreenState extends ConsumerState<DuaAzkarScreen> {
-  String _category = 'All';
+  String _query = '';
+  String _mood = 'All';
+  int _visibleCount = 40;
   final Map<String, int> _counts = {};
+
+  static const _moods = ['All', 'Morning', 'Evening', 'Sleep', 'Protection', 'Forgiveness', 'Travel', 'Salah', 'Parents', 'Anxiety'];
 
   @override
   Widget build(BuildContext context) {
@@ -27,42 +31,81 @@ class _DuaAzkarScreenState extends ConsumerState<DuaAzkarScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.guidedAzkarMode ? 'Morning & Evening Azkar' : 'Dua & Azkar Encyclopedia'),
+        title: Text(widget.guidedAzkarMode ? 'Morning & Evening Azkar' : 'Complete Dua Library (290)'),
       ),
       body: FutureBuilder<List<DuaItem>>(
         future: ContentRepository.instance.getQuranicDuas(),
         builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('Error loading Duas: ${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final all = snap.data!;
           final base = widget.guidedAzkarMode
-              ? all.where((d) => d.category == 'Protection' || d.recommendedTime.toLowerCase().contains('morning') || d.recommendedTime.toLowerCase().contains('evening') || d.recommendedTime.toLowerCase().contains('salah')).toList()
+              ? all.where((d) {
+                  final h = '${d.title} ${d.category} ${d.recommendedTime}'.toLowerCase();
+                  return h.contains('morning') || h.contains('evening') || h.contains('sleep') || h.contains('protect') || h.contains('prayer');
+                }).toList()
               : all;
-          final cats = ['All', ...{for (final d in base) d.category}];
-          final filtered = _category == 'All' ? base : base.where((d) => d.category == _category).toList();
+
+          final filtered = base.where((d) {
+            final hay = '${d.title} ${d.category} ${d.en} ${d.tr} ${d.source}'.toLowerCase();
+            final moodOk = _mood == 'All' || hay.contains(_mood.toLowerCase());
+            final qOk = _query.isEmpty || hay.contains(_query) || d.ar.contains(_query);
+            return moodOk && qOk;
+          }).toList();
+
+          final shown = filtered.take(_visibleCount).toList();
 
           return Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: TextField(
+                  onChanged: (v) => setState(() {
+                    _query = v.trim().toLowerCase();
+                    _visibleCount = 40;
+                  }),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Search all 290 Quranic & Hisnul Muslim Duas...',
+                  ),
+                ),
+              ),
               SizedBox(
-                height: 50,
+                height: 46,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  children: cats.map((c) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  children: _moods.map((m) => Padding(
+                        padding: const EdgeInsets.only(right: 6),
                         child: ChoiceChip(
-                          label: Text(c, style: const TextStyle(fontSize: 12)),
-                          selected: _category == c,
-                          onSelected: (_) => setState(() => _category = c),
+                          label: Text(m, style: const TextStyle(fontSize: 11.5)),
+                          selected: _mood == m,
+                          onSelected: (_) => setState(() {
+                            _mood = m;
+                            _visibleCount = 40;
+                          }),
                         ),
                       )).toList(),
                 ),
               ),
               Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  itemCount: filtered.length,
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                  itemCount: shown.length + (shown.length < filtered.length ? 2 : 1),
                   itemBuilder: (ctx, i) {
-                    final d = filtered[i];
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text('Offline Ready: ${filtered.length} matching supplications', style: Theme.of(context).textTheme.bodySmall),
+                      );
+                    }
+                    if (i == shown.length + 1) {
+                      return ElevatedButton(
+                        onPressed: () => setState(() => _visibleCount += 40),
+                        child: Text('Load More (${filtered.length - shown.length} left)'),
+                      );
+                    }
+                    final d = shown[i - 1];
                     final cur = _counts[d.id] ?? 0;
                     final done = cur >= d.repetitions;
                     return Padding(
@@ -79,16 +122,15 @@ class _DuaAzkarScreenState extends ConsumerState<DuaAzkarScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Expanded(
-                                    child: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-                                  ),
+                                  Expanded(child: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5))),
+                                  const SizedBox(width: 6),
                                   SourceBadge(label: d.type),
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              Text('${d.source} • ${d.grade} • ${d.recommendedTime}', style: Theme.of(context).textTheme.bodySmall),
+                              Text('${d.source} • Repeat ${d.repetitions}×', style: Theme.of(context).textTheme.bodySmall),
                               const SizedBox(height: 10),
-                              ArabicText(d.ar, size: 24),
+                              ArabicText(d.ar, size: 23),
                               if (s.showTransliteration && d.tr.isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 Text(d.tr, style: TextStyle(fontStyle: FontStyle.italic, fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
@@ -104,9 +146,7 @@ class _DuaAzkarScreenState extends ConsumerState<DuaAzkarScreen> {
                                   ElevatedButton.icon(
                                     onPressed: () {
                                       HapticFeedback.lightImpact();
-                                      setState(() {
-                                        _counts[d.id] = done ? 0 : cur + 1;
-                                      });
+                                      setState(() => _counts[d.id] = done ? 0 : cur + 1);
                                     },
                                     icon: Icon(done ? Icons.check_circle : Icons.touch_app_outlined, size: 18),
                                     label: Text(done ? 'Done ($cur/${d.repetitions})' : 'Count $cur / ${d.repetitions}'),
@@ -130,7 +170,7 @@ class _DuaAzkarScreenState extends ConsumerState<DuaAzkarScreen> {
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.share_outlined),
-                                    onPressed: () => Share.share('${d.title}\n\n${d.ar}\n\n${d.translationFor(lang)}\n\n— ${d.source} (${d.grade}) via Salah Plus'),
+                                    onPressed: () => Share.share('${d.title}\n\n${d.ar}\n\n${d.translationFor(lang)}\n\n— ${d.source}'),
                                   ),
                                 ],
                               ),

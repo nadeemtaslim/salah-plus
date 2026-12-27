@@ -13,8 +13,12 @@ import 'features/library/screens/dua_azkar_screen.dart';
 import 'features/library/screens/hadith_library_screen.dart';
 import 'features/library/screens/hajj_umrah_screen.dart';
 import 'features/library/screens/islamic_learning_screen.dart';
+import 'features/library/screens/language_academy_screen.dart';
 import 'features/library/screens/library_screen.dart';
+import 'features/library/screens/naat_meditation_screen.dart';
 import 'features/library/screens/tasbih_screen.dart';
+import 'features/library/screens/wakiya_history_screen.dart';
+import 'features/library/screens/wazifa_screen.dart';
 import 'features/lifestyle/screens/calendar_ramadan_screen.dart';
 import 'features/lifestyle/screens/haramain_live_screen.dart';
 import 'features/lifestyle/screens/nearby_services_screen.dart';
@@ -88,6 +92,10 @@ final appRouter = GoRouter(
     GoRoute(path: '/tasbih', builder: (_, __) => const TasbihScreen()),
     GoRoute(path: '/names99', builder: (_, __) => const AsmaUlHusnaScreen()),
     GoRoute(path: '/learning', builder: (_, __) => const IslamicLearningScreen()),
+    GoRoute(path: '/learn-languages', builder: (_, __) => const LanguageAcademyScreen()),
+    GoRoute(path: '/wazifa', builder: (_, __) => const WazifaScreen()),
+    GoRoute(path: '/naat-meditation', builder: (_, __) => const NaatMeditationScreen()),
+    GoRoute(path: '/wakiya', builder: (_, __) => const WakiyaHistoryScreen()),
     GoRoute(path: '/hajj-umrah', builder: (_, __) => const HajjUmrahScreen()),
     GoRoute(path: '/calendar', builder: (_, __) => const CalendarRamadanScreen()),
     GoRoute(path: '/tracker', builder: (_, __) => const TrackerScreen()),

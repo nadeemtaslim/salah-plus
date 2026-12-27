@@ -59,13 +59,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   letterSpacing: 3.5,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
+              const Text(
+                'By Haji Nadeem Taslim',
+                style: TextStyle(
+                  color: SalahColors.ivoryWhite,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 6),
               const Text(
                 'One App for Every Muslim',
                 style: TextStyle(
                   color: SalahColors.softGold,
-                  fontSize: 15,
-                  letterSpacing: 0.6,
+                  fontSize: 14,
+                  letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(height: 18),

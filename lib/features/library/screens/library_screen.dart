@@ -12,17 +12,21 @@ class LibraryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n(ref.watch(settingsProvider).appLanguage);
     final items = [
-      (Icons.auto_stories, l.tr('hadith'), 'Bukhari, Muslim, Nawawi & Qudsi', '/hadith'),
-      (Icons.volunteer_activism_outlined, l.tr('dua'), 'Quranic Duas & authentic supplications', '/dua'),
-      (Icons.wb_twilight, l.tr('azkar'), 'Guided Morning & Evening sessions', '/azkar'),
+      (Icons.auto_stories, l.tr('hadith'), 'All 9 books • 36,000+ offline', '/hadith'),
+      (Icons.volunteer_activism_outlined, l.tr('dua'), '290 Duas • Quranic & Hisnul Muslim', '/dua'),
+      (Icons.wb_twilight, l.tr('azkar'), 'Guided Morning & Evening Azkar', '/azkar'),
       (Icons.radio_button_checked, l.tr('tasbih'), 'Haptic counter & daily targets', '/tasbih'),
-      (Icons.star_outline_rounded, l.tr('names_99'), 'Asma ul Husna • Flashcards & quiz', '/names99'),
-      (Icons.school_outlined, l.tr('learning'), 'Wudu, Salah, 4 Madhabs & Kids Mode', '/learning'),
-      (Icons.mosque_outlined, l.tr('hajj_umrah'), 'Pilgrimage guide, Tawaf & Sa\'i counter', '/hajj-umrah'),
-      (Icons.calendar_month_outlined, l.tr('ramadan'), 'Hijri Calendar & Ramadan Mode', '/calendar'),
-      (Icons.check_circle_outline, 'Prayer & Qaza', 'Private tracker & habit journal', '/tracker'),
+      (Icons.star_outline_rounded, l.tr('names_99'), 'Asma ul Husna • Flashcards', '/names99'),
+      (Icons.school_outlined, 'Wudu & Namaz', 'Illustrated steps & recitations', '/learning'),
+      (Icons.translate_outlined, 'Arabic & Urdu', 'Beginner to Advanced Academy', '/learn-languages'),
+      (Icons.self_improvement_outlined, 'Wazifa & Jummah', 'Authentic remembrances & checklist', '/wazifa'),
+      (Icons.music_note_outlined, 'Naat & Meditation', 'Dhikr breathing & Naat MP3', '/naat-meditation'),
+      (Icons.history_edu_outlined, 'Wakiya History', 'Prophets & Islamic stories', '/wakiya'),
+      (Icons.mosque_outlined, l.tr('hajj_umrah'), 'Pilgrimage guide & counters', '/hajj-umrah'),
+      (Icons.calendar_month_outlined, l.tr('calendar'), 'Full Hijri calendar (1900–2100)', '/calendar'),
+      (Icons.check_circle_outline, 'Prayer & Qaza', 'Private tracker & journal', '/tracker'),
       (Icons.calculate_outlined, l.tr('zakat'), 'India INR ₹ • Gold/Silver Nisab', '/zakat'),
-      (Icons.live_tv_outlined, l.tr('makkah_live'), 'Haramain clocks & official broadcasts', '/haramain'),
+      (Icons.live_tv_outlined, l.tr('makkah_live'), 'Haramain clocks & official live', '/haramain'),
       (Icons.map_outlined, 'Nearby Halal', 'Mosques, halal food & services', '/nearby'),
     ];
 

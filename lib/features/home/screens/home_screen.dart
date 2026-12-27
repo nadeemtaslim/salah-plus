@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/services/content_repository.dart';
 import '../../../core/services/settings_provider.dart';
+import '../../../core/services/update_checker.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 import '../../prayer/prayer_calculator.dart';
@@ -20,12 +22,28 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _tick;
   DateTime _now = DateTime.now();
+  UpdateInfo? _update;
 
   @override
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
+    });
+    Future.microtask(() async {
+      // Auto-sync alarms & daily hadith notifications on home launch
+      final s = ref.read(settingsProvider);
+      final rows = ref.read(todayResolvedProvider);
+      final hijri = PrayerCalculator.toHijri(DateTime.now(), offsetDays: s.hijriOffsetDays);
+      await syncAlarmsAndWidgets(rows: rows, settings: s, hijri: hijri);
+      // Check Haji Nadeem Taslim's main GitHub repo for updates
+      final info = await AppUpdateService.checkForUpdates(
+        owner: s.updateRepoOwner,
+        repo: s.updateRepoName,
+      );
+      if (mounted && info != null && info.hasUpdate) {
+        setState(() => _update = info);
+      }
     });
   }
 
@@ -85,10 +103,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       (Icons.library_books_outlined, l.tr('tafsir'), '/tafsir'),
       (Icons.mosque_outlined, l.tr('my_masjid'), '/masjid'),
       (Icons.calendar_month_outlined, l.tr('calendar'), '/calendar'),
-      (Icons.wb_twilight, l.tr('azkar'), '/azkar'),
-      (Icons.star_outline_rounded, l.tr('names_99'), '/names99'),
-      (Icons.calculate_outlined, l.tr('zakat'), '/zakat'),
-      (Icons.live_tv_outlined, l.tr('makkah_live'), '/haramain'),
+      (Icons.translate_outlined, 'Arabic/Urdu', '/learn-languages'),
+      (Icons.self_improvement_outlined, 'Wazifa', '/wazifa'),
+      (Icons.music_note_outlined, 'Naat & Zikr', '/naat-meditation'),
+      (Icons.history_edu_outlined, 'Wakiya', '/wakiya'),
     ];
 
     return Scaffold(
@@ -96,13 +114,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            // Top Greeting Header
+            // Top Branding & Greeting Header with Haji Nadeem Taslim credit
             Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'SALAH PLUS  ',
+                              style: TextStyle(
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? SalahColors.champagneGold
+                                    : SalahColors.deepEmerald,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                            const TextSpan(
+                              text: 'By Haji Nadeem Taslim',
+                              style: TextStyle(
+                                color: SalahColors.champagneGold,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         s.userName.isEmpty ? l.tr('greeting') : '${l.tr('greeting')}, ${s.userName}',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 21),
@@ -142,6 +186,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ],
             ),
+
+            if (_update != null) ...[
+              const SizedBox(height: 10),
+              Card(
+                color: SalahColors.champagneGold.withValues(alpha: 0.18),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: SalahColors.champagneGold),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.system_update, color: SalahColors.deepEmerald),
+                  title: Text(_update!.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('New version ${_update!.latestVersion} available from ${s.updateRepoOwner}/${s.updateRepoName}'),
+                  trailing: ElevatedButton(
+                    onPressed: () => launchUrl(Uri.parse(_update!.downloadUrl), mode: LaunchMode.externalApplication),
+                    child: const Text('Update'),
+                  ),
+                ),
+              ),
+            ],
 
             const SizedBox(height: 14),
 
@@ -207,11 +271,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               Text(
                                 next.row.label,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                                style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -234,10 +294,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ),
                             if (leaveAt != null)
-                              Text(
-                                'Leave ${fmtTime(leaveAt)}',
-                                style: const TextStyle(color: Color(0xDDFAF9F5), fontSize: 11),
-                              ),
+                              Text('Leave ${fmtTime(leaveAt)}', style: const TextStyle(color: Color(0xDDFAF9F5), fontSize: 11)),
                           ],
                         ),
                       ],
@@ -272,7 +329,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Continue Quran Reading Banner
             InkWell(
@@ -289,13 +346,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: const Icon(Icons.menu_book_rounded, color: SalahColors.champagneGold),
                   ),
                   title: Text(l.tr('continue_reading'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Surah ${s.lastSurah}, Ayah ${s.lastAyah} • Complete Quran Offline'),
+                  subtitle: Text('Surah ${s.lastSurah}, Ayah ${s.lastAyah} • Complete Quran + Tafsir Offline'),
                   trailing: const Icon(Icons.chevron_right),
                 ),
               ),
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             SectionHeader(title: l.tr('quick_access')),
             const SizedBox(height: 10),
             GridView.builder(
@@ -336,14 +393,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            // Daily Motivational Hadith Card
+            SectionHeader(title: l.tr('daily_hadith'), actionLabel: 'All Hadith', onAction: () => context.push('/hadith')),
+            const SizedBox(height: 8),
+            FutureBuilder<List<HadithEntry>>(
+              future: ContentRepository.instance.getHadiths('nawawi'),
+              builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('Error loading Hadith: ${snap.error}')));
+                }
+                if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
+                final h = snap.data![_now.day % snap.data!.length];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text('40 Hadith Nawawi #${h.num}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                            const SourceBadge(label: 'Sahih / Nawawi'),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(h.textFor(s.hadithTranslationLang), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 14),
             SectionHeader(title: l.tr('daily_verse'), actionLabel: 'Read', onAction: () => context.push('/quran/read/2?ayah=255')),
             const SizedBox(height: 8),
             FutureBuilder<List<DuaItem>>(
               future: ContentRepository.instance.getQuranicDuas(),
               builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('Error loading Verse: ${snap.error}')));
+                }
                 if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
-                final d = snap.data![_now.day % snap.data!.length];
+                final d = snap.data![_now.day % 24];
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -367,10 +460,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
             ),
 
-            const SizedBox(height: 14),
-            Center(
+            const SizedBox(height: 16),
+            const Center(
               child: Text(
-                l.tr('free_forever'),
+                'SALAH PLUS — By Haji Nadeem Taslim • Free Forever',
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: SalahColors.champagneGold),
               ),
             ),

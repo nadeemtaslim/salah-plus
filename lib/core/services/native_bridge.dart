@@ -7,12 +7,14 @@ class CompassReading {
   final double heading;
   final int accuracy;
   final double magneticField;
+  final double declination;
 
   const CompassReading({
     required this.available,
     required this.heading,
     required this.accuracy,
     required this.magneticField,
+    this.declination = 0,
   });
 
   bool get hasInterference => magneticField > 65.0;
@@ -60,17 +62,57 @@ class NotificationHealth {
 class NativeBridge {
   static const _channel = MethodChannel('com.salahplus.app/native');
   static const _compassChannel = EventChannel('com.salahplus.app/compass');
+  static const _audioEventsChannel =
+      EventChannel('com.salahplus.app/audio_events');
 
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static Future<bool> requestNotificationPermission() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('requestNotificationPermission') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> requestLocationPermission() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('requestLocationPermission') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setCompassLocation(double lat, double lng) async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('setCompassLocation', {'lat': lat, 'lng': lng});
+    } catch (_) {}
+  }
+
+  static Future<({String uri, String name})?> pickAudioFile() async {
+    if (!_isAndroid) return null;
+    try {
+      final map = await _channel.invokeMapMethod<String, dynamic>('pickAudioFile');
+      if (map == null || map['uri'] == null) return null;
+      return (uri: map['uri'].toString(), name: (map['name'] ?? 'Custom Audio').toString());
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> scheduleAlarms(List<Map<String, dynamic>> alarms) async {
     if (!_isAndroid) return false;
     try {
-      final res = await _channel.invokeMethod<bool>('scheduleAlarms', {
-        'alarmsJson': jsonEncode(alarms),
-      });
-      return res ?? false;
+      return await _channel.invokeMethod<bool>('scheduleAlarms', {
+            'alarmsJson': jsonEncode(alarms),
+          }) ??
+          false;
     } catch (_) {
       return false;
     }
@@ -88,7 +130,7 @@ class NativeBridge {
   static Future<bool> testAdhan({
     required String title,
     required String body,
-    String? audioUrl,
+    String audioUrl = 'raw://adhan_makkah',
   }) async {
     if (!_isAndroid) return false;
     try {
@@ -228,6 +270,14 @@ class NativeBridge {
     }
   }
 
+  static Stream<Map<String, dynamic>> audioEventsStream() {
+    if (!_isAndroid) return const Stream.empty();
+    return _audioEventsChannel
+        .receiveBroadcastStream()
+        .map((e) => (e is Map) ? Map<String, dynamic>.from(e) : <String, dynamic>{})
+        .handleError((_) {});
+  }
+
   static Stream<CompassReading> compassStream() {
     if (!_isAndroid) {
       return Stream.value(const CompassReading(
@@ -244,6 +294,7 @@ class NativeBridge {
           heading: (event['heading'] as num?)?.toDouble() ?? 0.0,
           accuracy: (event['accuracy'] as num?)?.toInt() ?? 0,
           magneticField: (event['magneticField'] as num?)?.toDouble() ?? 45.0,
+          declination: (event['declination'] as num?)?.toDouble() ?? 0.0,
         );
       }
       return const CompassReading(

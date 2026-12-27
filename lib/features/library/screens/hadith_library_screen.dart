@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/services/content_repository.dart';
 import '../../../core/services/local_db.dart';
@@ -19,12 +18,18 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
   String _collection = 'bukhari';
   String _query = '';
   bool _showArabic = true;
+  int _visibleCount = 40;
 
   static const _collections = [
-    ('bukhari', 'Sahih al-Bukhari', 'First 60 offline • AR/EN/UR/BN'),
-    ('muslim', 'Sahih Muslim', 'First 60 offline • AR/EN/UR/BN'),
-    ('nawawi', '40 Hadith Nawawi', 'Complete 42 offline • AR/EN/BN'),
-    ('qudsi', '40 Hadith Qudsi', 'Complete 40 offline • AR/EN'),
+    ('bukhari', 'Sahih al-Bukhari', '7,589 • AR/EN/UR/BN'),
+    ('muslim', 'Sahih Muslim', '7,563 • AR/EN/UR/BN'),
+    ('abudawud', 'Sunan Abu Dawood', '5,274 • AR/EN'),
+    ('tirmidhi', 'Jami at-Tirmidhi', '3,998 • AR/EN'),
+    ('nasai', 'Sunan an-Nasa\'i', '5,765 • AR/EN'),
+    ('ibnmajah', 'Sunan Ibn Majah', '4,343 • AR/EN'),
+    ('malik', 'Muwatta Malik', '1,858 • AR/EN'),
+    ('nawawi', '40 Nawawi', '42 • AR/EN/BN'),
+    ('qudsi', '40 Qudsi', '40 • AR/EN'),
   ];
 
   @override
@@ -33,13 +38,8 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hadith Library'),
+        title: const Text('Complete Hadith Library'),
         actions: [
-          IconButton(
-            tooltip: 'Download Full Collections',
-            icon: const Icon(Icons.download_outlined),
-            onPressed: () => context.push('/downloads'),
-          ),
           IconButton(
             tooltip: 'Toggle Arabic',
             icon: Icon(_showArabic ? Icons.translate : Icons.text_fields),
@@ -59,7 +59,10 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
                     child: ChoiceChip(
                       label: Text(c.$2, style: const TextStyle(fontSize: 12)),
                       selected: _collection == c.$1,
-                      onSelected: (_) => setState(() => _collection = c.$1),
+                      onSelected: (_) => setState(() {
+                        _collection = c.$1;
+                        _visibleCount = 40;
+                      }),
                     ),
                   )).toList(),
             ),
@@ -67,39 +70,74 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: TextField(
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              onChanged: (v) => setState(() {
+                _query = v.trim().toLowerCase();
+                _visibleCount = 40;
+              }),
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search by hadith number or keyword...',
+                hintText: 'Search all 36,000+ offline hadiths by # or keyword...',
               ),
             ),
           ),
-          if (lang == 'hi')
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: SourceBadge(
-                label: 'Verified Hindi Hadith pack unavailable — showing English + Arabic (no fabrication).',
-                warning: true,
-              ),
-            ),
           Expanded(
             child: FutureBuilder<List<HadithEntry>>(
               future: ContentRepository.instance.getHadiths(_collection),
               builder: (context, snap) {
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                final items = snap.data!.where((h) {
-                  if (_query.isEmpty) return true;
-                  return h.num.contains(_query) ||
-                      h.textFor(lang).toLowerCase().contains(_query) ||
-                      (h.en?.toLowerCase().contains(_query) ?? false) ||
-                      (h.ar?.contains(_query) ?? false);
-                }).toList();
+                if (snap.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('Error loading $_collection: ${snap.error}', textAlign: TextAlign.center),
+                    ),
+                  );
+                }
+                if (!snap.hasData) {
+                  return const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 10),
+                        Text('Loading complete offline collection...'),
+                      ],
+                    ),
+                  );
+                }
+                final all = snap.data!;
+                final filtered = _query.isEmpty
+                    ? all
+                    : all.where((h) =>
+                        h.num == _query ||
+                        h.num.contains(_query) ||
+                        h.textFor(lang).toLowerCase().contains(_query) ||
+                        (h.en?.toLowerCase().contains(_query) ?? false) ||
+                        (h.ar?.contains(_query) ?? false)).toList();
+                final shown = filtered.take(_visibleCount).toList();
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: items.length,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  itemCount: shown.length + (shown.length < filtered.length ? 2 : 1),
                   itemBuilder: (ctx, i) {
-                    final h = items[i];
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          'Offline Ready: ${all.length} total hadiths • Showing ${shown.length} of ${filtered.length}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    }
+                    if (i == shown.length + 1) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: ElevatedButton(
+                          onPressed: () => setState(() => _visibleCount += 50),
+                          child: Text('Load More (${filtered.length - shown.length} remaining)'),
+                        ),
+                      );
+                    }
+                    final h = shown[i - 1];
                     final trans = h.textFor(lang);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -114,12 +152,8 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
                                   SourceBadge(label: '${_collection.toUpperCase()} #${h.num}'),
                                   const SizedBox(width: 6),
                                   Flexible(
-                                    child: Text(
-                                      h.gradeLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 11, color: SalahColors.successJade, fontWeight: FontWeight.w600),
-                                    ),
+                                    child: Text(h.gradeLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, color: SalahColors.successJade, fontWeight: FontWeight.w600)),
                                   ),
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
@@ -135,7 +169,7 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
                                       });
                                       if (context.mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Bookmarked ${_collection.toUpperCase()} #${h.num}')),
+                                          SnackBar(content: Text('Bookmarked #${h.num}')),
                                         );
                                       }
                                     },
@@ -143,24 +177,18 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     icon: const Icon(Icons.share_outlined, size: 18),
-                                    onPressed: () => Share.share('${h.ar ?? ''}\n\n$trans\n\n— ${_collection.toUpperCase()} #${h.num} (${h.gradeLabel}) via Salah Plus'),
+                                    onPressed: () => Share.share('${h.ar ?? ''}\n\n$trans\n\n— ${_collection.toUpperCase()} #${h.num}'),
                                   ),
                                 ],
                               ),
                               if (_showArabic && (h.ar?.isNotEmpty == true)) ...[
                                 const SizedBox(height: 10),
-                                ArabicText(h.ar!, size: 20),
+                                ArabicText(h.ar!, size: 19),
                               ],
                               const SizedBox(height: 10),
                               Directionality(
                                 textDirection: lang == 'ur' && h.hasLanguage('ur') ? TextDirection.rtl : TextDirection.ltr,
-                                child: Text(
-                                  trans,
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    height: lang == 'ur' ? 1.95 : 1.55,
-                                  ),
-                                ),
+                                child: Text(trans, style: TextStyle(fontSize: 14.5, height: lang == 'ur' ? 1.95 : 1.55)),
                               ),
                             ],
                           ),

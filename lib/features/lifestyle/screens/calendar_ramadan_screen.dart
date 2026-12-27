@@ -6,6 +6,7 @@ import '../../../shared/widgets/luxury_components.dart';
 import '../../prayer/prayer_calculator.dart';
 import '../../prayer/prayer_providers.dart';
 
+/// Full Interactive Islamic (Hijri + Gregorian) Calendar for ANY year (1900–2100).
 class CalendarRamadanScreen extends ConsumerStatefulWidget {
   const CalendarRamadanScreen({super.key});
 
@@ -14,23 +15,49 @@ class CalendarRamadanScreen extends ConsumerStatefulWidget {
 }
 
 class _CalendarRamadanScreenState extends ConsumerState<CalendarRamadanScreen> {
+  int _viewYear = DateTime.now().year;
+  int _viewMonth = DateTime.now().month;
   DateTime _selectedDate = DateTime.now();
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
 
   static const _events = [
     ('1 Muharram', 'Islamic New Year'),
     ('10 Muharram', 'Day of Ashura'),
-    ('12 Rabi al-Awwal', 'Rabi al-Awwal historical observance'),
-    ('1 Ramadan', 'First Day of Ramadan (subject to moon sighting)'),
-    ('21–29 Ramadan (Odd Nights)', 'Last Ten Nights / Laylat al-Qadr'),
-    ('1 Shawwal', 'Eid-ul-Fitr (subject to moon sighting)'),
-    ('9 Dhu al-Hijjah', 'Day of Arafah (fasting recommended)'),
-    ('10 Dhu al-Hijjah', 'Eid-ul-Adha (subject to moon sighting)'),
+    ('12 Rabi al-Awwal', 'Rabi al-Awwal observance'),
+    ('1 Ramadan', 'First Day of Ramadan (moon sighting)'),
+    ('21–29 Ramadan', 'Last Ten Nights / Laylat al-Qadr'),
+    ('1 Shawwal', 'Eid-ul-Fitr (moon sighting)'),
+    ('9 Dhu al-Hijjah', 'Day of Arafah'),
+    ('10 Dhu al-Hijjah', 'Eid-ul-Adha (moon sighting)'),
   ];
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _viewMonth += delta;
+      if (_viewMonth > 12) {
+        _viewMonth = 1;
+        _viewYear++;
+      } else if (_viewMonth < 1) {
+        _viewMonth = 12;
+        _viewYear--;
+      }
+      _viewYear = _viewYear.clamp(1900, 2100);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
-    final hijri = PrayerCalculator.toHijri(_selectedDate, offsetDays: s.hijriOffsetDays);
+    final selectedHijri = PrayerCalculator.toHijri(_selectedDate, offsetDays: s.hijriOffsetDays);
+    final firstDay = DateTime(_viewYear, _viewMonth, 1);
+    final daysInMonth = DateTime(_viewYear, _viewMonth + 1, 0).day;
+    final leadingBlanks = firstDay.weekday % 7; // Sun=0..Sat=6
+    final firstHijri = PrayerCalculator.toHijri(firstDay, offsetDays: s.hijriOffsetDays);
+    final lastHijri = PrayerCalculator.toHijri(DateTime(_viewYear, _viewMonth, daysInMonth), offsetDays: s.hijriOffsetDays);
     final calc = PrayerCalculator.calculate(
       date: _selectedDate,
       latitude: s.latitude,
@@ -41,100 +68,216 @@ class _CalendarRamadanScreenState extends ConsumerState<CalendarRamadanScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Islamic Calendar & Ramadan')),
+      appBar: AppBar(title: const Text('Full Islamic Calendar')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              image: const DecorationImage(
-                image: AssetImage('assets/images/bg_ramadan.jpg'),
-                fit: BoxFit.cover,
-              ),
-              border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.45)),
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(16),
-              ),
+          // Month & Year Picker Header
+          Card(
+            color: SalahColors.deepEmerald,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('RAMADAN & HIJRI MODE', style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-                  const SizedBox(height: 6),
-                  Text(hijri.format(), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                  Text('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} • ${s.cityName}',
-                      style: const TextStyle(color: SalahColors.softGold, fontSize: 13)),
-                  const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _timePill('Imsak (safety)', fmtTime(calc.imsak))),
-                      const SizedBox(width: 8),
-                      Expanded(child: _timePill('Sehri End / Fajr', fmtTime(calc.fajr))),
-                      const SizedBox(width: 8),
-                      Expanded(child: _timePill('Iftar / Maghrib', fmtTime(calc.maghrib))),
+                      IconButton(color: SalahColors.champagneGold, icon: const Icon(Icons.chevron_left), onPressed: () => _shiftMonth(-1)),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              '${_months[_viewMonth - 1]} $_viewYear',
+                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              '${firstHijri.monthName} – ${lastHijri.monthName} ${lastHijri.year} AH',
+                              style: const TextStyle(color: SalahColors.softGold, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(color: SalahColors.champagneGold, icon: const Icon(Icons.chevron_right), onPressed: () => _shiftMonth(1)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: SalahColors.champagneGold),
+                        icon: const Icon(Icons.date_range, size: 16),
+                        label: const Text('Jump Year (1900–2100)'),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            firstDate: DateTime(1900),
+                            lastDate: DateTime(2100),
+                            initialDate: _selectedDate,
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              _selectedDate = picked;
+                              _viewYear = picked.year;
+                              _viewMonth = picked.month;
+                            });
+                          }
+                        },
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: Colors.white),
+                        onPressed: () {
+                          final now = DateTime.now();
+                          setState(() {
+                            _selectedDate = now;
+                            _viewYear = now.year;
+                            _viewMonth = now.month;
+                          });
+                        },
+                        child: const Text('Today'),
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
           ),
+
           const SizedBox(height: 12),
+
+          // Full Interactive Month Grid (Gregorian + Hijri Day!)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                children: [
+                  Row(
+                    children: const ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+                        .map((d) => Expanded(
+                              child: Center(
+                                child: Text(d, style: const TextStyle(fontWeight: FontWeight.w800, color: SalahColors.champagneGold, fontSize: 12)),
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
+                      childAspectRatio: 0.9,
+                    ),
+                    itemCount: leadingBlanks + daysInMonth,
+                    itemBuilder: (ctx, idx) {
+                      if (idx < leadingBlanks) return const SizedBox.shrink();
+                      final day = idx - leadingBlanks + 1;
+                      final dt = DateTime(_viewYear, _viewMonth, day);
+                      final h = PrayerCalculator.toHijri(dt, offsetDays: s.hijriOffsetDays);
+                      final isSel = dt.year == _selectedDate.year && dt.month == _selectedDate.month && dt.day == _selectedDate.day;
+                      final isFri = dt.weekday == DateTime.friday;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _selectedDate = dt),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? SalahColors.royalEmerald
+                                : (h.isRamadan ? SalahColors.champagneGold.withValues(alpha: 0.16) : null),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSel ? SalahColors.champagneGold : (isFri ? SalahColors.champagneGold.withValues(alpha: 0.5) : Colors.transparent),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$day',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: isSel ? Colors.white : null,
+                                ),
+                              ),
+                              Text(
+                                '${h.day}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: isSel ? SalahColors.softGold : SalahColors.champagneGold,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Selected Date Details + Prayer Times
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Text(selectedHijri.format(), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: SalahColors.champagneGold)),
+                  Text('${_selectedDate.day} ${_months[_selectedDate.month - 1]} ${_selectedDate.year} • ${s.cityName}'),
+                  const Divider(height: 18),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
                     children: [
-                      const Expanded(child: Text('Manual Hijri Moon-Sighting Adjustment', style: TextStyle(fontWeight: FontWeight.w700))),
-                      Text('${s.hijriOffsetDays >= 0 ? '+' : ''}${s.hijriOffsetDays} day(s)', style: const TextStyle(fontWeight: FontWeight.w700, color: SalahColors.champagneGold)),
+                      Text('Sehri/Fajr: ${fmtTime(calc.fajr)}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      Text('Sunrise: ${fmtTime(calc.sunrise)}', style: const TextStyle(fontSize: 12.5)),
+                      Text('Dhuhr: ${fmtTime(calc.dhuhr)}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      Text('Asr: ${fmtTime(calc.asr)}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      Text('Iftar/Maghrib: ${fmtTime(calc.maghrib)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                      Text('Isha: ${fmtTime(calc.isha)}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                     ],
                   ),
-                  Slider(
-                    value: s.hijriOffsetDays.toDouble(),
-                    min: -3,
-                    max: 3,
-                    divisions: 6,
-                    onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(hijriOffsetDays: v.round())),
-                  ),
-                  Row(
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            firstDate: DateTime(1950),
-                            lastDate: DateTime(2100),
-                            initialDate: _selectedDate,
-                          );
-                          if (picked != null) setState(() => _selectedDate = picked);
-                        },
-                        icon: const Icon(Icons.date_range_outlined, size: 18),
-                        label: const Text('Convert Date'),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(onPressed: () => setState(() => _selectedDate = DateTime.now()), child: const Text('Today')),
-                    ],
-                  ),
-                  Text('Note: Hijri dates are tabular calculations and remain subject to local moon sighting in India / West Bengal.', style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 16),
+
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Expanded(child: Text('Moon-Sighting Offset', style: TextStyle(fontWeight: FontWeight.w600))),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: () => ref.read(settingsProvider.notifier).update((c) => c.copyWith(hijriOffsetDays: (c.hijriOffsetDays - 1).clamp(-3, 3))),
+                  ),
+                  Text('${s.hijriOffsetDays >= 0 ? '+' : ''}${s.hijriOffsetDays}d', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () => ref.read(settingsProvider.notifier).update((c) => c.copyWith(hijriOffsetDays: (c.hijriOffsetDays + 1).clamp(-3, 3))),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
           SectionHeader(title: 'Key Islamic Dates'),
           const SizedBox(height: 8),
           ..._events.map((e) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Card(
                   child: ListTile(
-                    leading: const Icon(Icons.brightness_3_outlined, color: SalahColors.champagneGold),
+                    dense: true,
+                    leading: const Icon(Icons.brightness_3_outlined, color: SalahColors.champagneGold, size: 18),
                     title: Text(e.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(e.$1),
                   ),
@@ -144,15 +287,4 @@ class _CalendarRamadanScreenState extends ConsumerState<CalendarRamadanScreen> {
       ),
     );
   }
-
-  Widget _timePill(String label, String time) => Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-        child: Column(
-          children: [
-            Text(label, style: const TextStyle(color: SalahColors.softGold, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(time, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
-          ],
-        ),
-      );
 }

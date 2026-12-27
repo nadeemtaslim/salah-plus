@@ -1,13 +1,16 @@
 package com.salahplus.app
 
+import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -16,27 +19,94 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.Surface
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.salahplus.app/native"
     private val COMPASS_CHANNEL = "com.salahplus.app/compass"
+    private val AUDIO_EVENTS_CHANNEL = "com.salahplus.app/audio_events"
+
+    private val REQ_NOTIF_PERM = 5001
+    private val REQ_LOC_PERM = 5002
+    private val REQ_PICK_AUDIO = 5003
+
     private var previousInterruptionFilter: Int? = null
+    private var pendingAudioPickResult: MethodChannel.Result? = null
+    private var compassLat = 22.5726f
+    private var compassLng = 88.3639f
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AdhanAlarmReceiver.ensureChannels(this)
 
+        // Automatically request POST_NOTIFICATIONS on Android 13+ so prayer & hadith alerts work!
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    REQ_NOTIF_PERM
+                )
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                REQ_NOTIF_PERM
+                            )
+                        }
+                        result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+                    }
+                    "requestLocationPermission" -> {
+                        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                            != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                REQ_LOC_PERM
+                            )
+                            result.success(false)
+                        } else {
+                            result.success(true)
+                        }
+                    }
+                    "setCompassLocation" -> {
+                        compassLat = (call.argument<Double>("lat") ?: 22.5726).toFloat()
+                        compassLng = (call.argument<Double>("lng") ?: 88.3639).toFloat()
+                        result.success(true)
+                    }
+                    "pickAudioFile" -> {
+                        pendingAudioPickResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "audio/*"
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
+                        startActivityForResult(intent, REQ_PICK_AUDIO)
+                    }
                     "scheduleAlarms" -> {
                         val json = call.argument<String>("alarmsJson") ?: "[]"
                         scheduleAlarms(json)
@@ -47,20 +117,19 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "testAdhan" -> {
-                        val title = call.argument<String>("title") ?: "Salah Plus — Test Reminder"
-                        val body = call.argument<String>("body") ?: "Your prayer notification channel is working."
-                        val audioUrl = call.argument<String>("audioUrl")
-                        AdhanAlarmReceiver.showPrayerNotification(this, 9901, title, body, "adhan_channel", audioUrl, false)
+                        val title = call.argument<String>("title") ?: "Salah Plus — Test Adhan"
+                        val body = call.argument<String>("body") ?: "Your prayer notification & Adhan sound are working."
+                        val audioUrl = call.argument<String>("audioUrl") ?: "raw://adhan_makkah"
+                        AdhanAlarmReceiver.showPrayerNotification(
+                            this, 9901, title, body, "adhan_channel", audioUrl, true
+                        )
                         result.success(true)
                     }
-                    "getNotificationHealth" -> {
-                        result.success(getNotificationHealth())
-                    }
+                    "getNotificationHealth" -> result.success(getNotificationHealth())
                     "openNotificationSettings" -> {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                             putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                        }
-                        startActivity(intent)
+                        })
                         result.success(true)
                     }
                     "openExactAlarmSettings" -> {
@@ -126,9 +195,7 @@ class MainActivity : FlutterActivity() {
                         broadcastWidgetUpdates()
                         result.success(true)
                     }
-                    "getLastLocation" -> {
-                        result.success(getLastKnownLocation())
-                    }
+                    "getLastLocation" -> result.success(getLastKnownLocation())
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
@@ -136,7 +203,20 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // Compass EventChannel (Rotation vector / Accelerometer + Magnetometer)
+        // Audio Playback State EventChannel
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, AUDIO_EVENTS_CHANNEL).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    AdhanAudioService.eventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    AdhanAudioService.eventSink = null
+                }
+            }
+        )
+
+        // True-North Declination-Corrected Compass EventChannel
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, COMPASS_CHANNEL).setStreamHandler(
             object : EventChannel.StreamHandler {
                 private var sensorManager: SensorManager? = null
@@ -145,6 +225,10 @@ class MainActivity : FlutterActivity() {
                 private val magReading = FloatArray(3)
                 private var hasAccel = false
                 private var hasMag = false
+                private var magStrength = 45.0
+                private var smoothSin = 0.0
+                private var smoothCos = 1.0
+                private var initialized = false
 
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -152,19 +236,62 @@ class MainActivity : FlutterActivity() {
                     val accel = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
                     val mag = sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
                     if (rot == null && (accel == null || mag == null)) {
-                        events?.success(mapOf("available" to false, "heading" to 0.0, "accuracy" to 0, "magneticField" to 0.0))
+                        events?.success(mapOf("available" to false, "heading" to 0.0, "accuracy" to 0, "magneticField" to 0.0, "declination" to 0.0))
                         return
                     }
+
+                    val declination = try {
+                        GeomagneticField(compassLat, compassLng, 0f, System.currentTimeMillis()).declination.toDouble()
+                    } catch (_: Exception) { 0.0 }
+
+                    val alpha = 0.18 // gentle low-pass smoothing
+                    fun emitHeading(magneticDeg: Double, accuracy: Int) {
+                        val trueDeg = (magneticDeg + declination + 360.0) % 360.0
+                        val rad = Math.toRadians(trueDeg)
+                        if (!initialized) {
+                            smoothSin = sin(rad)
+                            smoothCos = cos(rad)
+                            initialized = true
+                        } else {
+                            smoothSin = smoothSin * (1.0 - alpha) + sin(rad) * alpha
+                            smoothCos = smoothCos * (1.0 - alpha) + cos(rad) * alpha
+                        }
+                        val smoothed = (Math.toDegrees(atan2(smoothSin, smoothCos)) + 360.0) % 360.0
+                        events?.success(mapOf(
+                            "available" to true,
+                            "heading" to smoothed,
+                            "accuracy" to accuracy,
+                            "magneticField" to magStrength,
+                            "declination" to declination
+                        ))
+                    }
+
+                    fun computeAzimuth(rotationMatrix: FloatArray): Double {
+                        val remapped = FloatArray(9)
+                        val displayRot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            display?.rotation ?: Surface.ROTATION_0
+                        } else {
+                            @Suppress("DEPRECATION")
+                            windowManager.defaultDisplay.rotation
+                        }
+                        when (displayRot) {
+                            Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, remapped)
+                            Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, remapped)
+                            Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remapped)
+                            else -> System.arraycopy(rotationMatrix, 0, remapped, 0, 9)
+                        }
+                        val orient = FloatArray(3)
+                        SensorManager.getOrientation(remapped, orient)
+                        return (Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0
+                    }
+
                     listener = object : SensorEventListener {
                         override fun onSensorChanged(event: SensorEvent) {
                             when (event.sensor.type) {
                                 Sensor.TYPE_ROTATION_VECTOR -> {
                                     val r = FloatArray(9)
-                                    val o = FloatArray(3)
                                     SensorManager.getRotationMatrixFromVector(r, event.values)
-                                    SensorManager.getOrientation(r, o)
-                                    val deg = (Math.toDegrees(o[0].toDouble()) + 360.0) % 360.0
-                                    events?.success(mapOf("available" to true, "heading" to deg, "accuracy" to event.accuracy, "magneticField" to 45.0))
+                                    emitHeading(computeAzimuth(r), event.accuracy)
                                 }
                                 Sensor.TYPE_ACCELEROMETER -> {
                                     System.arraycopy(event.values, 0, accelReading, 0, 3)
@@ -173,14 +300,11 @@ class MainActivity : FlutterActivity() {
                                 Sensor.TYPE_MAGNETIC_FIELD -> {
                                     System.arraycopy(event.values, 0, magReading, 0, 3)
                                     hasMag = true
-                                    val strength = sqrt((magReading[0]*magReading[0] + magReading[1]*magReading[1] + magReading[2]*magReading[2]).toDouble())
+                                    magStrength = sqrt((magReading[0]*magReading[0] + magReading[1]*magReading[1] + magReading[2]*magReading[2]).toDouble())
                                     if (hasAccel && hasMag && rot == null) {
                                         val r = FloatArray(9)
-                                        val o = FloatArray(3)
                                         if (SensorManager.getRotationMatrix(r, null, accelReading, magReading)) {
-                                            SensorManager.getOrientation(r, o)
-                                            val deg = (Math.toDegrees(o[0].toDouble()) + 360.0) % 360.0
-                                            events?.success(mapOf("available" to true, "heading" to deg, "accuracy" to event.accuracy, "magneticField" to strength))
+                                            emitHeading(computeAzimuth(r), event.accuracy)
                                         }
                                     }
                                 }
@@ -188,9 +312,7 @@ class MainActivity : FlutterActivity() {
                         }
                         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
                     }
-                    if (rot != null) {
-                        sensorManager?.registerListener(listener, rot, SensorManager.SENSOR_DELAY_UI)
-                    }
+                    if (rot != null) sensorManager?.registerListener(listener, rot, SensorManager.SENSOR_DELAY_UI)
                     if (accel != null) sensorManager?.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI)
                     if (mag != null) sensorManager?.registerListener(listener, mag, SensorManager.SENSOR_DELAY_UI)
                 }
@@ -203,6 +325,31 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_AUDIO) {
+            val res = pendingAudioPickResult
+            pendingAudioPickResult = null
+            if (resultCode == Activity.RESULT_OK && data?.data != null) {
+                val uri = data.data!!
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) {}
+                var displayName = "Custom Audio"
+                contentResolver.query(uri, null, null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) displayName = c.getString(idx) ?: displayName
+                    }
+                }
+                res?.success(mapOf("uri" to uri.toString(), "name" to displayName))
+            } else {
+                res?.success(null)
+            }
+        }
+    }
+
     private fun scheduleAlarms(alarmsJson: String) {
         getSharedPreferences("salah_plus_alarms", Context.MODE_PRIVATE)
             .edit().putString("alarms_json", alarmsJson).apply()
@@ -210,6 +357,7 @@ class MainActivity : FlutterActivity() {
         val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         cancelAllAlarms()
         val now = System.currentTimeMillis()
+        var scheduled = 0
         for (i in 0 until arr.length()) {
             val obj = arr.getJSONObject(i)
             val triggerAt = obj.getLong("triggerAtMs")
@@ -235,18 +383,25 @@ class MainActivity : FlutterActivity() {
                 } else {
                     am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi)
                 }
+                scheduled++
             } catch (_: SecurityException) {
                 am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                scheduled++
             }
         }
         getSharedPreferences("salah_plus_alarms", Context.MODE_PRIVATE)
-            .edit().putInt("alarm_count", arr.length()).apply()
+            .edit().putInt("alarm_count", scheduled).apply()
     }
 
     private fun cancelAllAlarms() {
         val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val count = getSharedPreferences("salah_plus_alarms", Context.MODE_PRIVATE).getInt("alarm_count", 60)
-        for (id in 1000..(1000 + maxOf(count, 80))) {
+        for (id in 1000..1120) {
+            val intent = Intent(this, AdhanAlarmReceiver::class.java).apply { action = AdhanAlarmReceiver.ACTION_PRAYER_ALARM }
+            val pi = PendingIntent.getBroadcast(this, id, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            if (pi != null) am.cancel(pi)
+        }
+        // Also daily hadith IDs 2001..2020
+        for (id in 2001..2020) {
             val intent = Intent(this, AdhanAlarmReceiver::class.java).apply { action = AdhanAlarmReceiver.ACTION_PRAYER_ALARM }
             val pi = PendingIntent.getBroadcast(this, id, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
             if (pi != null) am.cancel(pi)
@@ -293,8 +448,7 @@ class MainActivity : FlutterActivity() {
 
     private fun getLastKnownLocation(): Map<String, Any>? {
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        for (p in providers) {
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             try {
                 val loc = lm.getLastKnownLocation(p)
                 if (loc != null) {
@@ -317,11 +471,10 @@ class MainActivity : FlutterActivity() {
         for (cls in classes) {
             val ids = mgr.getAppWidgetIds(ComponentName(this, cls))
             if (ids.isNotEmpty()) {
-                val i = Intent(this, cls).apply {
+                sendBroadcast(Intent(this, cls).apply {
                     action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                }
-                sendBroadcast(i)
+                })
             }
         }
     }
