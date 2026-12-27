@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/services/audio_controller.dart';
 import '../../../core/services/content_repository.dart';
+import '../../../core/services/native_bridge.dart';
 import '../../../core/services/settings_provider.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/services/update_checker.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
@@ -233,21 +235,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             if (_update != null) ...[
               const SizedBox(height: 10),
-              Card(
-                color: SalahColors.champagneGold.withValues(alpha: 0.18),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: SalahColors.champagneGold),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.system_update, color: SalahColors.deepEmerald),
-                  title: Text(_update!.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('New version ${_update!.latestVersion} available from ${s.updateRepoOwner}/${s.updateRepoName}'),
-                  trailing: ElevatedButton(
-                    onPressed: () => launchUrl(Uri.parse(_update!.downloadUrl), mode: LaunchMode.externalApplication),
-                    child: const Text('Update'),
-                  ),
-                ),
+              Consumer(
+                builder: (ctx, r, _) {
+                  final au = r.watch(audioControllerProvider);
+                  final downloading = au.updateStatus == 'downloading';
+                  return Card(
+                    color: SalahColors.champagneGold.withValues(alpha: 0.18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: SalahColors.champagneGold),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.system_update, color: SalahColors.deepEmerald),
+                          title: Text(_update!.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                            downloading
+                                ? 'Downloading APK inside app... ${au.updateProgress}%'
+                                : 'Version ${_update!.latestVersion} available',
+                          ),
+                          trailing: ElevatedButton(
+                            onPressed: downloading
+                                ? null
+                                : () async {
+                                    if (_update!.hasDirectApk) {
+                                      await NativeBridge.downloadAndInstallApk(
+                                        url: _update!.apkUrl,
+                                        fileName: 'SalahPlus-v${_update!.latestVersion}.apk',
+                                      );
+                                    } else {
+                                      await launchUrl(
+                                        Uri.parse(_update!.downloadUrl),
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                    }
+                                  },
+                            child: Text(downloading ? '${au.updateProgress}%' : 'Install'),
+                          ),
+                        ),
+                        if (downloading)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: LinearProgressIndicator(
+                              value: au.updateProgress / 100.0,
+                              color: SalahColors.royalEmerald,
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
 
@@ -452,6 +491,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 }
                 if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
                 final h = snap.data![_now.day % snap.data!.length];
+                final text = h.textFor(s.hadithTranslationLang);
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -462,10 +502,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             Expanded(child: Text('40 Hadith Nawawi #${h.num}', style: const TextStyle(fontWeight: FontWeight.w700))),
                             const SourceBadge(label: 'Sahih / Nawawi'),
+                            IconButton(
+                              tooltip: 'Share full Hadith',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.share_outlined, size: 19, color: SalahColors.champagneGold),
+                              onPressed: () => ShareHelper.shareText(
+                                title: 'Hadith of the Day — 40 Hadith Nawawi #${h.num}',
+                                arabic: h.ar,
+                                body: text,
+                                source: '40 Hadith an-Nawawi #${h.num}',
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(h.textFor(s.hadithTranslationLang), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                        Text(text, maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.5)),
                       ],
                     ),
                   ),
@@ -484,6 +535,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 }
                 if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
                 final d = snap.data![_now.day % 24];
+                final text = d.translationFor(s.duaTranslationLang);
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -494,12 +546,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             Expanded(child: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w700))),
                             SourceBadge(label: d.source),
+                            IconButton(
+                              tooltip: 'Share full verse/dua',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.share_outlined, size: 19, color: SalahColors.champagneGold),
+                              onPressed: () => ShareHelper.shareText(
+                                title: d.title,
+                                arabic: d.ar,
+                                transliteration: d.tr,
+                                body: text,
+                                source: d.source,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 8),
                         ArabicText(d.ar, size: 21),
                         const SizedBox(height: 6),
-                        Text(d.translationFor(s.duaTranslationLang), style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                        Text(text, style: const TextStyle(fontSize: 13.5, height: 1.5)),
                       ],
                     ),
                   ),
@@ -510,7 +574,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 16),
             const Center(
               child: Text(
-                'SALAH PLUS — By Haji Nadeem Taslim • Free Forever',
+                'SALAH PLUS — By Haji Nadeem Taslim',
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: SalahColors.champagneGold),
               ),
             ),

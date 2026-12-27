@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../core/services/content_repository.dart';
 import '../../../core/services/local_db.dart';
 import '../../../core/services/settings_provider.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -228,9 +228,15 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
                                     },
                                   ),
                                   IconButton(
+                                    tooltip: 'Share full Hadith',
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.share_outlined, size: 18),
-                                    onPressed: () => Share.share('${h.ar ?? ''}\n\n$trans\n\n— ${_collection.toUpperCase()} #${h.num}'),
+                                    icon: const Icon(Icons.share_outlined, size: 18, color: SalahColors.champagneGold),
+                                    onPressed: () => ShareHelper.shareText(
+                                      title: '${_collection.toUpperCase()} #${h.num}',
+                                      arabic: h.ar,
+                                      body: trans,
+                                      source: '${_collection.toUpperCase()} #${h.num} (${h.gradeLabel})',
+                                    ),
                                   ),
                                 ],
                               ),

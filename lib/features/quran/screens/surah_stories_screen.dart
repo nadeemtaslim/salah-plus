@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/services/content_repository.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -136,7 +137,7 @@ class _SurahStoriesScreenState extends State<SurahStoriesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
             children: [
               const Text(
-                'Explore every Surah through calm story cards, revelation context, and quick jump-to-read access — 100% Free Forever.',
+                'Explore every Surah through calm story cards, revelation context, and quick jump-to-read access.',
                 style: TextStyle(fontSize: 13, height: 1.45),
               ),
               const SizedBox(height: 10),
@@ -331,6 +332,18 @@ class _SurahStorySlidePage extends StatelessWidget {
                               child: Text(
                                 '${s.revelationType} • ${s.numberOfAyahs} Ayahs',
                                 style: const TextStyle(color: SalahColors.softGold, fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            IconButton(
+                              color: SalahColors.champagneGold,
+                              tooltip: 'Share Surah Summary',
+                              icon: const Icon(Icons.share_outlined),
+                              onPressed: () => ShareHelper.shareText(
+                                title: 'Surah ${s.number}: ${s.englishName} (${s.englishNameTranslation})',
+                                arabic: s.nameAr,
+                                body: curated?.summary ??
+                                    'Surah ${s.englishName} ("${s.englishNameTranslation}") — revealed in ${s.revelationType == 'Meccan' ? 'Makkah' : 'Madinah'}, ${s.numberOfAyahs} Ayahs.',
+                                source: 'Holy Quran — Surah ${s.number}',
                               ),
                             ),
                           ],

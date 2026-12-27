@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../core/services/audio_controller.dart';
 import '../../../core/services/content_repository.dart';
 import '../../../core/services/local_db.dart';
 import '../../../core/services/settings_provider.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -31,7 +31,8 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   late String _activeEdition;
   late bool _showTranslit;
   int? _playingAyahIdx;
-  bool _continuous = true;
+  bool _continuous = false;
+  bool _showPlayerBar = false;
   List<QuranAyah> _cachedAyahs = [];
   SurahMeta? _cachedMeta;
   final ScrollController _scrollCtrl = ScrollController();
@@ -96,14 +97,17 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     };
   }
 
-  void _playAyahIndex(int idx) {
+  void _playAyahIndex(int idx, {bool forceSingle = false}) {
     if (_cachedAyahs.isEmpty || _cachedMeta == null) return;
     final safeIdx = idx.clamp(0, _cachedAyahs.length - 1);
     final audio = ref.read(audioControllerProvider);
     final ctrl = ref.read(audioControllerProvider.notifier);
-    setState(() => _playingAyahIdx = safeIdx);
+    setState(() {
+      _playingAyahIdx = safeIdx;
+      if (!forceSingle) _showPlayerBar = true;
+    });
 
-    if (_continuous) {
+    if (_continuous && !forceSingle) {
       final urls = _cachedAyahs
           .map((a) => AudioController.ayahUrl(audio.reciterId, a.globalNumber))
           .toList();
@@ -169,7 +173,6 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
     final audio = ref.watch(audioControllerProvider);
     final audioCtrl = ref.read(audioControllerProvider.notifier);
 
-    // Sync active highlight & scroll seamlessly as native gapless queue advances!
     ref.listen<AudioPlaybackState>(audioControllerProvider, (prev, next) {
       if (_continuous && next.queueIndex >= 0 && next.queueIndex < _cachedAyahs.length && next.queueIndex != _playingAyahIdx) {
         setState(() => _playingAyahIdx = next.queueIndex);
@@ -271,9 +274,20 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                     ),
                     const SizedBox(width: 6),
                     FilterChip(
-                      label: const Text('Continuous', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('Continuous Bar', style: TextStyle(fontSize: 11.5)),
                       selected: _continuous,
-                      onSelected: (v) => setState(() => _continuous = v),
+                      onSelected: (v) {
+                        setState(() {
+                          _continuous = v;
+                          _showPlayerBar = v;
+                        });
+                        if (v) {
+                          _playAyahIndex(_playingAyahIdx ?? 0);
+                        } else {
+                          audioCtrl.stop();
+                          setState(() => _playingAyahIdx = null);
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -357,7 +371,7 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(20),
-                          onTap: () => _playAyahIndex(i),
+                          onTap: () => _playAyahIndex(i, forceSingle: !_continuous),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
@@ -381,6 +395,23 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                       ),
                                     ),
                                     const Spacer(),
+                                    IconButton(
+                                      tooltip: isActive && audio.isPlaying ? 'Stop this verse' : 'Play this verse',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        isActive && audio.isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_outline_rounded,
+                                        size: 22,
+                                        color: SalahColors.champagneGold,
+                                      ),
+                                      onPressed: () {
+                                        if (isActive && audio.isPlaying) {
+                                          audioCtrl.stop();
+                                          setState(() => _playingAyahIdx = null);
+                                        } else {
+                                          _playAyahIndex(i, forceSingle: true);
+                                        }
+                                      },
+                                    ),
                                     IconButton(
                                       visualDensity: VisualDensity.compact,
                                       icon: const Icon(Icons.bookmark_add_outlined, size: 19),
@@ -409,10 +440,15 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                                       },
                                     ),
                                     IconButton(
+                                      tooltip: 'Share full verse',
                                       visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.share_outlined, size: 19),
-                                      onPressed: () => Share.share(
-                                        '${a.arabic}\n\n$primaryTrans\n\n— Holy Quran ${meta.number}:${a.numberInSurah} (${meta.englishName})',
+                                      icon: const Icon(Icons.share_outlined, size: 19, color: SalahColors.champagneGold),
+                                      onPressed: () => ShareHelper.shareText(
+                                        title: '${meta.englishName} (${meta.number}:${a.numberInSurah})',
+                                        arabic: a.arabic,
+                                        transliteration: i < translit.length ? translit[i] : null,
+                                        body: primaryTrans,
+                                        source: 'Holy Quran ${meta.number}:${a.numberInSurah}',
                                       ),
                                     ),
                                   ],
@@ -471,75 +507,81 @@ class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
                 ),
               ),
 
-              // ALWAYS-VISIBLE STICKY BOTTOM AUDIO PLAYER BAR INSIDE QURAN READER!
-              SafeArea(
-                top: false,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: SalahColors.deepEmerald,
-                    border: Border(top: BorderSide(color: SalahColors.champagneGold.withValues(alpha: 0.6), width: 1.5)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _playingAyahIdx != null
-                                  ? 'Ayah ${meta.number}:${_playingAyahIdx! + 1} / ${ayahs.length}'
-                                  : 'Tap Play to recite ${meta.englishName}',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              audio.error.isNotEmpty
-                                  ? audio.error
-                                  : '${audioCtrl.reciterName()} • ${_continuous ? "Continuous" : "Single"}',
-                              style: TextStyle(color: audio.error.isNotEmpty ? Colors.orangeAccent : SalahColors.softGold, fontSize: 11),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+              // Bottom audio navigation bar shown ONLY when "Continuous Bar" is checked!
+              if (_showPlayerBar)
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: SalahColors.deepEmerald,
+                      border: Border(top: BorderSide(color: SalahColors.champagneGold.withValues(alpha: 0.6), width: 1.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _playingAyahIdx != null
+                                    ? 'Ayah ${meta.number}:${_playingAyahIdx! + 1} / ${ayahs.length}'
+                                    : 'Tap Play to recite ${meta.englishName}',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                audio.error.isNotEmpty
+                                    ? audio.error
+                                    : '${audioCtrl.reciterName()} • Gapless Continuous',
+                                style: TextStyle(color: audio.error.isNotEmpty ? Colors.orangeAccent : SalahColors.softGold, fontSize: 11),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        color: Colors.white,
-                        icon: const Icon(Icons.skip_previous_rounded),
-                        onPressed: () => _playAyahIndex((_playingAyahIdx ?? 0) - 1),
-                      ),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(backgroundColor: SalahColors.champagneGold),
-                        color: SalahColors.deepEmerald,
-                        icon: Icon(audio.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                        onPressed: () {
-                          if (_playingAyahIdx == null) {
-                            _playAyahIndex(0);
-                          } else {
-                            audioCtrl.togglePlayPause();
-                          }
-                        },
-                      ),
-                      IconButton(
-                        color: Colors.white,
-                        icon: const Icon(Icons.skip_next_rounded),
-                        onPressed: () => _playAyahIndex((_playingAyahIdx ?? -1) + 1),
-                      ),
-                      IconButton(
-                        color: Colors.white70,
-                        icon: const Icon(Icons.stop_rounded),
-                        onPressed: () {
-                          audioCtrl.stop();
-                          setState(() => _playingAyahIdx = null);
-                        },
-                      ),
-                    ],
+                        IconButton(
+                          color: Colors.white,
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          onPressed: () => _playAyahIndex((_playingAyahIdx ?? 0) - 1),
+                        ),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(backgroundColor: SalahColors.champagneGold),
+                          color: SalahColors.deepEmerald,
+                          icon: Icon(audio.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                          onPressed: () {
+                            if (_playingAyahIdx == null) {
+                              _playAyahIndex(0);
+                            } else {
+                              audioCtrl.togglePlayPause();
+                            }
+                          },
+                        ),
+                        IconButton(
+                          color: Colors.white,
+                          icon: const Icon(Icons.skip_next_rounded),
+                          onPressed: () => _playAyahIndex((_playingAyahIdx ?? -1) + 1),
+                        ),
+                        IconButton(
+                          tooltip: 'Stop & hide bar',
+                          color: Colors.white70,
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            audioCtrl.stop();
+                            setState(() {
+                              _playingAyahIdx = null;
+                              _continuous = false;
+                              _showPlayerBar = false;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           );
         },

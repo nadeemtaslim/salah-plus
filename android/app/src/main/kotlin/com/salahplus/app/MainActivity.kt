@@ -18,6 +18,9 @@ import android.hardware.SensorManager
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -25,11 +28,16 @@ import android.view.Surface
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -199,6 +207,16 @@ class MainActivity : FlutterActivity() {
                             result.success(mapOf("route" to route, "adhanId" to adhanId, "title" to adhanTitle))
                         } else {
                             result.success(null)
+                        }
+                    }
+                    "downloadAndInstallApk" -> {
+                        val url = call.argument<String>("url") ?: ""
+                        val fileName = call.argument<String>("fileName") ?: "SalahPlus-update.apk"
+                        if (url.isBlank()) {
+                            result.error("INVALID_URL", "Empty APK URL", null)
+                        } else {
+                            downloadAndInstallApk(url, fileName)
+                            result.success(true)
                         }
                     }
                     "pauseAudio" -> {
@@ -422,6 +440,7 @@ class MainActivity : FlutterActivity() {
                 putExtra("channel", obj.optString("channel", "adhan_channel"))
                 putExtra("audioUrl", obj.optString("audioUrl", ""))
                 putExtra("vibrate", obj.optBoolean("vibrate", true))
+                putExtra("showVisual", obj.optBoolean("showVisual", true))
             }
             val pi = PendingIntent.getBroadcast(
                 this, reqCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -510,6 +529,84 @@ class MainActivity : FlutterActivity() {
             }
         }
         return null
+    }
+
+    private fun downloadAndInstallApk(apkUrl: String, fileName: String) {
+        val handler = Handler(Looper.getMainLooper())
+        fun emitUpdate(state: String, progress: Int, error: String = "") {
+            handler.post {
+                try {
+                    AdhanAudioService.eventSink?.success(
+                        mapOf("state" to state, "progress" to progress, "error" to error)
+                    )
+                } catch (_: Exception) {}
+            }
+        }
+        Thread {
+            try {
+                emitUpdate("update_progress", 1)
+                var currentUrl = apkUrl
+                var conn: HttpURLConnection
+                var redirects = 0
+                while (true) {
+                    conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                    }
+                    val code = conn.responseCode
+                    if (code in 300..399 && redirects < 6) {
+                        val loc = conn.getHeaderField("Location")
+                        conn.disconnect()
+                        if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect location")
+                        currentUrl = loc
+                        redirects++
+                    } else break
+                }
+                if (conn.responseCode !in 200..299) {
+                    throw IllegalStateException("Server returned HTTP ${conn.responseCode}")
+                }
+                val total = conn.contentLengthLong.coerceAtLeast(1L)
+                val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir
+                if (!dir.exists()) dir.mkdirs()
+                val outFile = File(dir, fileName)
+                if (outFile.exists()) outFile.delete()
+                conn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        var readTotal = 0L
+                        var lastPct = 0
+                        while (true) {
+                            val r = input.read(buf)
+                            if (r <= 0) break
+                            output.write(buf, 0, r)
+                            readTotal += r
+                            val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 99)
+                            if (pct > lastPct) {
+                                lastPct = pct
+                                emitUpdate("update_progress", pct)
+                            }
+                        }
+                    }
+                }
+                conn.disconnect()
+                emitUpdate("update_done", 100)
+                handler.post {
+                    try {
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+                        val install = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(install)
+                    } catch (e: Exception) {
+                        emitUpdate("update_error", 0, e.message ?: "Unable to launch installer")
+                    }
+                }
+            } catch (e: Exception) {
+                emitUpdate("update_error", 0, e.message ?: "Download failed")
+            }
+        }.start()
     }
 
     private fun broadcastWidgetUpdates() {

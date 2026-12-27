@@ -198,8 +198,29 @@ class SalahTheme {
       chipTheme: ChipThemeData(
         backgroundColor: surface,
         selectedColor: isDark
-            ? SalahColors.champagneGold.withValues(alpha: 0.2)
-            : SalahColors.royalEmerald.withValues(alpha: 0.12),
+            ? SalahColors.champagneGold.withValues(alpha: 0.24)
+            : SalahColors.royalEmerald.withValues(alpha: 0.14),
+        checkmarkColor: isDark ? SalahColors.champagneGold : SalahColors.royalEmerald,
+        labelStyle: TextStyle(
+          fontFamily: family,
+          color: onSurface,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: family,
+          color: isDark ? SalahColors.softGold : SalahColors.deepEmerald,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+        color: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return isDark
+                ? SalahColors.champagneGold.withValues(alpha: 0.24)
+                : SalahColors.royalEmerald.withValues(alpha: 0.14);
+          }
+          return surface;
+        }),
         side: BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

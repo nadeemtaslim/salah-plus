@@ -128,6 +128,25 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
           ),
 
           const SizedBox(height: 16),
+          const SectionHeader(title: 'Adhan Visual Experience Option'),
+          const SizedBox(height: 8),
+          Card(
+            child: SwitchListTile(
+              value: s.adhanShowVisual,
+              activeColor: SalahColors.champagneGold,
+              title: const Text('Show 5-Scene Adhan Visual Screen on Alarm', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: const Text(
+                'When ON, prayer alarms open 5 animated mosque/muezzin scenes over the lock screen. When OFF, only audio + notification alert play. (No pre-rendered AI .mp4 video is bundled.)',
+                style: TextStyle(fontSize: 12),
+              ),
+              onChanged: (v) async {
+                await ref.read(settingsProvider.notifier).update((c) => c.copyWith(adhanShowVisual: v));
+                await syncAlarmsAndWidgets(rows: rows, settings: ref.read(settingsProvider), hijri: hijri);
+              },
+            ),
+          ),
+
+          const SizedBox(height: 16),
           const SectionHeader(title: 'Choose Your Adhan Voice (8 Voices)'),
           const SizedBox(height: 8),
           ..._adhans.map((a) {

@@ -25,6 +25,7 @@ class AppSettings {
   final String asrSchool;
   final int hijriOffsetDays;
   final String selectedAdhan; // adhan_makkah, adhan_madinah, adhan_fajr, adhan_short, custom, silent
+  final bool adhanShowVisual;
   final String? customAdhanUri;
   final String? customAdhanName;
   final bool dailyHadithEnabled;
@@ -65,6 +66,7 @@ class AppSettings {
     this.asrSchool = 'hanafi',
     this.hijriOffsetDays = 0,
     this.selectedAdhan = 'adhan_makkah',
+    this.adhanShowVisual = true,
     this.customAdhanUri,
     this.customAdhanName,
     this.dailyHadithEnabled = true,
@@ -121,6 +123,7 @@ class AppSettings {
     String? asrSchool,
     int? hijriOffsetDays,
     String? selectedAdhan,
+    bool? adhanShowVisual,
     String? customAdhanUri,
     String? customAdhanName,
     bool? dailyHadithEnabled,
@@ -164,6 +167,7 @@ class AppSettings {
       asrSchool: asrSchool ?? this.asrSchool,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
       selectedAdhan: selectedAdhan ?? this.selectedAdhan,
+      adhanShowVisual: adhanShowVisual ?? this.adhanShowVisual,
       customAdhanUri: customAdhanUri ?? this.customAdhanUri,
       customAdhanName: customAdhanName ?? this.customAdhanName,
       dailyHadithEnabled: dailyHadithEnabled ?? this.dailyHadithEnabled,
@@ -224,6 +228,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       asrSchool: sp.getString('asr_school') ?? 'hanafi',
       hijriOffsetDays: sp.getInt('hijri_offset') ?? 0,
       selectedAdhan: sp.getString('selected_adhan') ?? 'adhan_makkah',
+      adhanShowVisual: sp.getBool('adhan_show_visual') ?? true,
       customAdhanUri: sp.getString('custom_adhan_uri'),
       customAdhanName: sp.getString('custom_adhan_name'),
       dailyHadithEnabled: sp.getBool('daily_hadith_enabled') ?? true,
@@ -269,6 +274,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     await sp.setString('asr_school', next.asrSchool);
     await sp.setInt('hijri_offset', next.hijriOffsetDays);
     await sp.setString('selected_adhan', next.selectedAdhan);
+    await sp.setBool('adhan_show_visual', next.adhanShowVisual);
     if (next.customAdhanUri != null) {
       await sp.setString('custom_adhan_uri', next.customAdhanUri!);
     }

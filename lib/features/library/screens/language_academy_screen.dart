@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/audio_controller.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
-/// Free Structured Courses Hub (inspired by user's Academy course screenshots — ZERO paywalls!):
-/// Covers Beginner -> Intermediate -> Advanced Quranic Arabic, Tajweed/Fluency & Urdu Nastaliq,
-/// with Modules | About | Resources tabs, checkable lesson progress, tap-to-hear letter audio,
-/// and a FREE personal completion certificate at >= 80% completion!
+/// Complete Learning Academy with 4 full structured courses (readable lessons inside EVERY module!),
+/// tap-to-hear Arabic & Urdu letter sounds, quiz, progress %, Share & personal Certificate!
 class LanguageAcademyScreen extends ConsumerStatefulWidget {
   const LanguageAcademyScreen({super.key});
 
@@ -69,44 +68,177 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
     _CourseData(
       id: 'arabic_foundations',
       title: 'Quranic Arabic: Beginner to Reader',
-      level: 'Beginner • 100% Free',
+      level: 'Beginner • 6 Full Lessons',
       about: 'Start from zero and learn all 28 Arabic letters, connected forms, short vowels (Harakat), Tanween, Sukoon, Shaddah, and everyday Quranic words.',
-      resources: ['Built-in Tap-to-Hear 28 Arabic Letter Sounds', 'Joined Letter Forms & Makharij Tips', 'Short Word Building Practice'],
+      resources: ['28 Arabic Letters Audio Tab', 'Connected Shape Reference', 'Core Quranic Vocabulary Sheet'],
       modules: [
-        ('m1', 'Module 1: Meet the Arabic Alphabet', 'Recognize isolated shapes of Alif to Ya.'),
-        ('m2', 'Module 2: Dots & Sound Families', 'Distinguish Ba/Ta/Tha, Jeem/Ha/Kha & Dal/Dhal.'),
-        ('m3', 'Module 3: Joining Forms (Start/Mid/End)', 'Learn which 6 letters never connect forward: ا د ذ ر ز و.'),
-        ('m4', 'Module 4: Short Vowels (Fatha, Kasra, Damma)', 'Zabar (a), Zer (i), Pesh (u) rhythm practice.'),
-        ('m5', 'Module 5: Tanween, Sukoon & Shaddah', 'Double vowels (-an/-in/-un), silent stop & stressed letters.'),
-        ('m6', 'Module 6: High-Frequency Quranic Words', 'Read Rabb, Kitab, Bayt, Qalam, Noor, Rahmah & Salah.'),
+        _LessonData(
+          id: 'm1',
+          title: 'Lesson 1: Meet the Arabic Alphabet',
+          summary: 'Right-to-left script with 28 letters.',
+          arabic: 'أ ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي',
+          content: 'Arabic is written and read from RIGHT to LEFT. Every letter has a distinct name and sound. Notice there are no capital or lowercase letters — instead, letters change shape slightly depending on whether they appear at the beginning, middle, or end of a word.\n\nPractice Tip: Open the "Arabic Letters" tab next door and tap 5 letters every day to master their sounds.',
+        ),
+        _LessonData(
+          id: 'm2',
+          title: 'Lesson 2: Dots & Sound Families',
+          summary: 'Master matching shapes distinguished by dots.',
+          arabic: 'ب ت ث  •  ج ح خ  •  د ذ  •  ر ز  •  س ش  •  ص ض',
+          content: 'Many Arabic letters share the EXACT same base curve and differ only by dots:\n• Boat family: ب (1 below = B), ت (2 above = T), ث (3 above = Th)\n• Wave family: ج (1 inside = J), ح (empty = deep H), خ (1 above = Kh)\n• Heavy vs Light: Always raise the back of your tongue for ص ض ط ظ ق غ خ.',
+        ),
+        _LessonData(
+          id: 'm3',
+          title: 'Lesson 3: The 6 Non-Connecting Letters',
+          summary: 'Know which letters never join to the left.',
+          arabic: 'ا  د  ذ  ر  ز  و',
+          content: 'Most Arabic letters hold hands on both sides. Only SIX letters refuse to connect to the letter coming after them (to their left):\nAlif (ا), Dal (د), Dhal (ذ), Ra (ر), Zay (ز), and Waw (و).\n\nExample: رَزَقَ (Razaqa — He provided). Notice Ra and Zay stand cleanly separate.',
+        ),
+        _LessonData(
+          id: 'm4',
+          title: 'Lesson 4: Short Vowels (Harakat)',
+          summary: 'Fatha (Zabar), Kasra (Zer), Damma (Pesh).',
+          arabic: 'بَ (Ba)  •  بِ (Bi)  •  بُ (Bu)',
+          content: '• Fatha / Zabar (ــَـ): Short dash ABOVE → short "a" sound (like "u" in "but").\n• Kasra / Zer (ــِـ): Short dash BELOW → short "i" sound (like "i" in "sit").\n• Damma / Pesh (ــُـ): Tiny curl ABOVE → short "u" sound (like "u" in "put").\n\nKeep each vowel crisp — just ONE beat long!',
+        ),
+        _LessonData(
+          id: 'm5',
+          title: 'Lesson 5: Tanween, Sukoon & Shaddah',
+          summary: 'Double vowels, resting stop & doubled consonants.',
+          arabic: 'بً (ban)  •  بٍ (bin)  •  بٌ (bun)  •  بْ (b)  •  بّ (bb)',
+          content: '• Tanween (ــً ــٍ ــٌ): Adds an "-n" sound at the end of nouns: Kitaabun, Baytin, Qalaman.\n• Sukoon (ــْـ): Tiny circle indicating NO vowel — stop gently on the consonant: قُلْ (Qul).\n• Shaddah (ــّـ): "w"-shaped mark meaning double/stress the letter: رَبِّ (Rabbi).',
+        ),
+        _LessonData(
+          id: 'm6',
+          title: 'Lesson 6: Essential Quranic Vocabulary',
+          summary: 'High-frequency words appearing hundreds of times.',
+          arabic: 'رَبّ • كِتَاب • نُور • رَحْمَة • هُدًى • صَلَاة • جَنَّة',
+          content: '• رَبّ (Rabb) — Lord / Sustainer\n• كِتَاب (Kitab) — Book / Scripture\n• نُور (Noor) — Light\n• رَحْمَة (Rahmah) — Mercy\n• هُدًى (Huda) — Guidance\n• صَلَاة (Salah) — Prayer\n• جَنَّة (Jannah) — Paradise\n• قَلْب (Qalb) — Heart\n• عِلْم (Ilm) — Knowledge\n• سَلَام (Salam) — Peace',
+        ),
       ],
     ),
     _CourseData(
       id: 'tajweed_mastery',
       title: 'Recite with Fluency: Complete Tajweed',
-      level: 'Intermediate → Advanced • 100% Free',
-      about: 'Master essential rules for reciting the Holy Quran clearly and respectfully: Makharij al-Huruf, Sifaat, Noon/Meem Sakinah, Qalqalah, Madd, and Al-Waqf wal-Ibtida.',
-      resources: ['Qalqalah Echo Letters Chart', 'Idgham & Ikhfa Quick Guide', 'Quranic Waqf Stop Symbols Key'],
+      level: 'Intermediate → Advanced • 6 Full Lessons',
+      about: 'Master essential rules for reciting the Holy Quran accurately and respectfully: Makharij, Sifaat, Noon/Meem Sakinah, Qalqalah, Madd, and Waqf stops.',
+      resources: ['Qalqalah Echo Letters', 'Idgham & Ikhfa Rules', 'Quranic Stop Symbols Key'],
       modules: [
-        ('t1', 'Module 1: Makharij al-Huruf (Articulation)', '5 main speech areas: throat, tongue, lips, mouth & nasal cavity.'),
-        ('t2', 'Module 2: Sifaat (Heavy vs Light Letters)', '7 elevated heavy letters: خ ص ض غ ط ق ظ (Khussa Daghtin Qiz).'),
-        ('t3', 'Module 3: Noon Sakinah & Tanween Rules', 'Izhar, Idgham (ي ر م ل و ن), Iqlab & Ikhfa.'),
-        ('t4', 'Module 4: Meem Sakinah & Ghunna', 'Hold نّ / مّ nasal resonance calmly for 2 counts.'),
-        ('t5', 'Module 5: Qalqalah & Madd Elongation', 'Echo bounce (ق ط ب ج د) and stretching ا و ي 2/4/6 counts.'),
-        ('t6', 'Module 6: Al-Waqf wal-Ibtida (Stops)', 'Meaning of م (must stop), لا (do not stop), ج (allowed), ط (pause).'),
+        _LessonData(
+          id: 't1',
+          title: 'Lesson 1: Makharij al-Huruf (5 Articulation Areas)',
+          summary: 'Where every Arabic sound originates.',
+          arabic: 'ٱلْجَوْف • ٱلْحَلْق • ٱللِّسَان • ٱلشَّفَتَان • ٱلْخَيْشُوم',
+          content: 'Every Arabic letter emerges from one of 5 main speech zones:\n1. Al-Jawf (Empty mouth space): Long vowels ا و ي.\n2. Al-Halq (Throat): ء ه (bottom), ع ح (middle), غ خ (upper).\n3. Al-Lisan (Tongue): Most consonants (ق ك ج ش ي ض ل ن ر ط د ت ص ز س ظ ذ ث).\n4. Ash-Shafatan (Lips): ف ب م و.\n5. Al-Khayshoom (Nasal cavity): Ghunna nasal resonance.',
+        ),
+        _LessonData(
+          id: 't2',
+          title: 'Lesson 2: Heavy vs Light Letters (Tafkheem)',
+          summary: 'The 7 permanently heavy letters.',
+          arabic: 'خُصَّ ضَغْطٍ قِظْ  (خ ص ض غ ط ق ظ)',
+          content: 'Memorize the classic mnemonic "Khussa Daghtin Qiz" — these 7 letters are ALWAYS pronounced full-mouth (heavy) by elevating the back of your tongue toward the roof of the mouth. All other letters are light (except ر and ل of "Allah" depending on surrounding vowels).',
+        ),
+        _LessonData(
+          id: 't3',
+          title: 'Lesson 3: Noon Sakinah (نْ) & Tanween Rules',
+          summary: 'Izhar, Idgham, Iqlab & Ikhfa.',
+          arabic: 'ي ر م ل و ن  (يَرْمَلُونَ)',
+          content: 'When نْ or Tanween is followed by:\n1. Throat letters (ء ه ع ح غ خ) → IZHAR (pronounce clearly).\n2. Letters in ي ر م ل و ن → IDGHAM (merge smoothly; nasal with ي ن م و).\n3. Letter ب → IQLAB (change N sound to hidden M with nasal hold).\n4. Remaining 15 letters → IKHFA (softly hide N sound with 2-count nasal tone).',
+        ),
+        _LessonData(
+          id: 't4',
+          title: 'Lesson 4: Ghunna (Nasal Resonance)',
+          summary: 'Hold Noon/Meem Shaddah for 2 counts.',
+          arabic: 'إِنَّ • ثُمَّ • عَمَّ',
+          content: 'Whenever you see Noon Mushaddadah (نّ) or Meem Mushaddadah (مّ), linger gently on the nasal hum for TWO full counts before moving to the next vowel. Think of "In-na", "Thum-ma", "Am-ma" with peaceful serenity.',
+        ),
+        _LessonData(
+          id: 't5',
+          title: 'Lesson 5: Qalqalah & Madd Elongation',
+          summary: 'Echo bounce & smooth stretching.',
+          arabic: 'قُطْبُ جَدٍّ  (ق ط ب ج د)',
+          content: '• Qalqalah (Echo letters: ق ط ب ج د): Give a crisp, light rebound when carrying Sukoon — e.g., قُلْ هُوَ اللَّهُ أَحَدْ (Ahad!).\n• Natural Madd (2 counts): Stretch ا after Fatha, و after Damma, ي after Kasra.\n• Secondary Madd (4–6 counts): Stretch longer when followed by Hamza (ء) or Sukoon (~).',
+        ),
+        _LessonData(
+          id: 't6',
+          title: 'Lesson 6: Al-Waqf wal-Ibtida (Quran Stop Marks)',
+          summary: 'Know exactly where to pause or continue.',
+          arabic: 'مـ  •  لا  •  ج  •  صلے  •  قلے',
+          content: '• مـ (Waqf Lazim): MUST stop to preserve true meaning.\n• لا (La): Do NOT stop here; continue reading smoothly.\n• ج (Ja\'iz): Equal option to pause or continue.\n• صلے (Al-Wasl Awla): Better to continue.\n• قلے (Al-Waqf Awla): Better to stop and breathe.',
+        ),
       ],
     ),
     _CourseData(
       id: 'urdu_nastaliq',
       title: 'Urdu Reading & Nastaliq Script',
-      level: 'Beginner → Reader • 100% Free',
-      about: 'Read Urdu books, Naat collections, and Tafsir effortlessly using authentic bundled Noto Nastaliq Urdu font and the 9 extra Urdu letter sounds.',
-      resources: ['Built-in Tap-to-Hear 9 Extra Urdu Letters', 'Do-Chashmi He (ھ) Aspiration Guide', 'Everyday Islamic Urdu Phrases'],
+      level: 'Beginner → Reader • 4 Full Lessons',
+      about: 'Read Urdu books, Naat poetry, Hadith translations, and Tafsir comfortably using authentic Nastaliq typography and the 9 extra Urdu letters.',
+      resources: ['9 Extra Urdu Letters Audio Tab', 'Aspiration (Do-Chashmi He) Chart', 'Everyday Islamic Urdu Phrases'],
       modules: [
-        ('u1', 'Module 1: The 9 Extra Urdu Letters', 'Master پ ٹ چ ڈ ڑ ژ گ ں ے sounds.'),
-        ('u2', 'Module 2: Aspired Sounds with Do-Chashmi He', 'Blend بھ پھ تھ ٹھ جھ چھ کھ گھ.'),
-        ('u3', 'Module 3: Nastaliq Flowing Baseline', 'Follow diagonal word cascades comfortably.'),
-        ('u4', 'Module 4: Reading Common Islamic Phrases', 'Assalamu Alaikum, JazakAllah Khair, InshaAllah, SubhanAllah.'),
+        _LessonData(
+          id: 'u1',
+          title: 'Lesson 1: The 9 Extra Urdu Letters',
+          summary: 'Sounds unique to Urdu beyond Arabic.',
+          arabic: 'پ  ٹ  چ  ڈ  ڑ  ژ  گ  ں  ے',
+          content: 'Urdu uses all 28 Arabic letters PLUS these 9 essential letters for South Asian speech:\nپ (P), ٹ (hard T), چ (Ch), ڈ (hard D), ڑ (flapped R), ژ (Zh), گ (G), ں (nasal Noon Ghunna), and ے (Badi Ye "ay/e"). Tap the "Urdu Letters" tab to hear each one!',
+        ),
+        _LessonData(
+          id: 'u2',
+          title: 'Lesson 2: Do-Chashmi He (ھ) Aspirations',
+          summary: 'Breath-filled consonant blends.',
+          arabic: 'بھ  پھ  تھ  ٹھ  جھ  چھ  کھ  گھ',
+          content: 'Adding the butterfly-shaped ھ (Do-Chashmi He) adds a soft puff of air:\n• بھائی (Bhaai — brother)\n• پھول (Phool — flower)\n• گھر (Ghar — home)\n• کھانا (Khaana — food)',
+        ),
+        _LessonData(
+          id: 'u3',
+          title: 'Lesson 3: Reading Diagonal Nastaliq Flow',
+          summary: 'Follow flowing word cascades naturally.',
+          arabic: 'اَلْحَمْدُ لِلّٰہِ رَبِّ الْعَالَمِیْن',
+          content: 'Unlike straight-line Arabic Naskh, Urdu Nastaliq stacks letters gently downwards from top-right to bottom-left. Read the whole word shape by recognizing starting dots, curves, and ending tail (ا، ر، ن، ں، ے).',
+        ),
+        _LessonData(
+          id: 'u4',
+          title: 'Lesson 4: Everyday Islamic Urdu Phrases',
+          summary: 'Respectful daily expressions.',
+          arabic: 'السلام علیکم • جزاک اللہ خیر • ماشاءاللہ',
+          content: '• السلام علیکم (Assalamu Alaikum) — Peace be upon you\n• وعلیکم السلام (Wa Alaikumus Salam) — And upon you be peace\n• جزاک اللہ خیر (JazakAllah Khair) — May Allah reward you with good\n• ان شاء اللہ (InshaAllah) — If Allah wills\n• ماشاءاللہ (MashaAllah) — As Allah has willed',
+        ),
+      ],
+    ),
+    _CourseData(
+      id: 'pillars_iman',
+      title: 'Pillars of Islam, Iman & Daily Sunnah',
+      level: 'Essential Foundations • 4 Full Lessons',
+      about: 'Clear, authentic overview of the Five Pillars of Islam, Six Articles of Faith, everyday Prophetic manners, and sincere intention (Niyyah).',
+      resources: ['Hadith Jibril Reference (Sahih Muslim 8)', 'Daily Sunnah Checklist'],
+      modules: [
+        _LessonData(
+          id: 'p1',
+          title: 'Lesson 1: Five Pillars of Islam',
+          summary: 'Core actions defining Muslim practice.',
+          arabic: 'شَهَادَة • صَلَاة • زَكَاة • صَوْم • حَجّ',
+          content: '1. Shahadah: Declaring there is no god worthy of worship except Allah, and Muhammad ﷺ is His Messenger.\n2. Salah: Performing the 5 daily prayers.\n3. Zakat: Annual 2.5% obligatory charity on qualifying wealth.\n4. Sawm: Fasting in the blessed month of Ramadan.\n5. Hajj: Pilgrimage to Makkah once in a lifetime if able.',
+        ),
+        _LessonData(
+          id: 'p2',
+          title: 'Lesson 2: Six Articles of Iman (Faith)',
+          summary: 'Foundations of belief in the heart.',
+          arabic: 'بِٱللَّٰهِ • مَلَائِكَتِهِ • كُتُبِهِ • رُسُلِهِ • ٱلْيَوْمِ ٱلْآخِرِ • ٱلْقَدَرِ',
+          content: 'Belief in: (1) Allah alone, (2) His Angels, (3) His Revealed Books, (4) His Prophets & Messengers, (5) The Last Day (Hereafter), and (6) Divine Decree (Qadar), both good and challenging.',
+        ),
+        _LessonData(
+          id: 'p3',
+          title: 'Lesson 3: Sincerity (Ikhlas) & Good Character',
+          summary: 'The weightiest deed on the scale.',
+          arabic: 'إِنَّمَا ٱلْأَعْمَالُ بِٱلنِّيَّاتِ',
+          content: '"Actions are judged only by intentions." (Sahih al-Bukhari 1). Good manners toward parents, neighbors, spouses, animals, and strangers elevate a believer more than outward show.',
+        ),
+        _LessonData(
+          id: 'p4',
+          title: 'Lesson 4: Everyday Prophetic Sunnah Habits',
+          summary: 'Simple routines that bring Barakah.',
+          arabic: 'بِسْمِ ٱللَّٰهِ • ٱلْحَمْدُ لِلَّٰهِ',
+          content: '• Say Bismillah before eating, entering/leaving home, or starting any good work.\n• Use the right hand for eating, drinking, and giving.\n• Smile gently, greet people warmly with Salam, and forgive others.\n• Sleep early after Isha and wake up briefly for Fajr & remembrance.',
+        ),
       ],
     ),
   ];
@@ -141,17 +273,104 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
   }
 
   void _speak(String rawId, String label, String sub) {
-    ref.read(audioControllerProvider.notifier).play(
-          url: 'raw://$rawId',
-          title: label,
-          subtitle: sub,
-        );
+    ref.read(audioControllerProvider.notifier).play(url: 'raw://$rawId', title: label, subtitle: sub);
   }
 
   double _courseProgress(_CourseData c) {
     if (c.modules.isEmpty) return 0;
-    final done = c.modules.where((m) => _completedLessons.contains('${c.id}_${m.$1}')).length;
+    final done = c.modules.where((m) => _completedLessons.contains('${c.id}_${m.id}')).length;
     return done / c.modules.length;
+  }
+
+  void _openLessonReader(_CourseData course, _LessonData lesson, VoidCallback onChanged) {
+    final key = '${course.id}_${lesson.id}';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final done = _completedLessons.contains(key);
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.85,
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    color: SalahColors.deepEmerald,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(course.title, style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            Text(lesson.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        color: SalahColors.champagneGold,
+                        icon: const Icon(Icons.share_outlined),
+                        onPressed: () => ShareHelper.shareText(
+                          title: '${course.title} — ${lesson.title}',
+                          arabic: lesson.arabic,
+                          body: lesson.content,
+                        ),
+                      ),
+                      IconButton(color: Colors.white, icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: SalahColors.champagneGold.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.5)),
+                        ),
+                        child: ArabicText(lesson.arabic, size: 26, textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(lesson.content, style: const TextStyle(fontSize: 15, height: 1.7)),
+                    ],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: done ? SalahColors.successJade : SalahColors.royalEmerald,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () async {
+                          await _toggleLesson(key);
+                          setModal(() {});
+                          onChanged();
+                        },
+                        icon: Icon(done ? Icons.check_circle : Icons.check),
+                        label: Text(done ? 'Completed ✓ (Tap to Unmark)' : 'Mark Lesson Complete'),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _openCourseDetail(_CourseData c) {
@@ -166,7 +385,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
           return DefaultTabController(
             length: 3,
             child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.86,
+              height: MediaQuery.of(ctx).size.height * 0.88,
               child: Column(
                 children: [
                   Container(
@@ -201,12 +420,10 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                             Text('$pctInt% completed', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                             const Spacer(),
                             TextButton.icon(
-                              onPressed: pctInt >= 80
-                                  ? () => _showCertificate(context, c.title, pctInt)
-                                  : null,
+                              onPressed: pctInt >= 80 ? () => _showCertificate(context, c.title, pctInt) : null,
                               icon: Icon(Icons.workspace_premium, size: 17, color: pctInt >= 80 ? SalahColors.champagneGold : Colors.white38),
                               label: Text(
-                                pctInt >= 80 ? 'View Free Certificate' : 'Certificate at 80%',
+                                pctInt >= 80 ? 'View Certificate' : 'Certificate at 80%',
                                 style: TextStyle(color: pctInt >= 80 ? SalahColors.champagneGold : Colors.white54, fontSize: 12),
                               ),
                             ),
@@ -215,26 +432,26 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                       ],
                     ),
                   ),
-                  const TabBar(tabs: [Tab(text: 'Modules'), Tab(text: 'About'), Tab(text: 'Resources')]),
+                  const TabBar(tabs: [Tab(text: 'Lessons'), Tab(text: 'About'), Tab(text: 'Resources')]),
                   Expanded(
                     child: TabBarView(
                       children: [
                         ListView(
                           padding: const EdgeInsets.all(14),
                           children: c.modules.map((m) {
-                            final key = '${c.id}_${m.$1}';
+                            final key = '${c.id}_${m.id}';
                             final done = _completedLessons.contains(key);
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
-                              child: CheckboxListTile(
-                                value: done,
-                                activeColor: SalahColors.royalEmerald,
-                                title: Text(m.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                                subtitle: Text(m.$3, style: const TextStyle(fontSize: 12.5)),
-                                onChanged: (_) async {
-                                  await _toggleLesson(key);
-                                  setModal(() {});
-                                },
+                              child: ListTile(
+                                leading: Icon(
+                                  done ? Icons.check_circle_rounded : Icons.play_lesson_outlined,
+                                  color: done ? SalahColors.successJade : SalahColors.champagneGold,
+                                ),
+                                title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                                subtitle: Text(m.summary, style: const TextStyle(fontSize: 12.5)),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _openLessonReader(c, m, () => setModal(() {})),
                               ),
                             );
                           }).toList(),
@@ -284,17 +501,25 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
             const Text('CERTIFICATE OF COMPLETION',
                 style: TextStyle(color: SalahColors.champagneGold, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
             const SizedBox(height: 10),
-            const Text('Awarded freely by SALAH PLUS Academy', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const Text('Awarded by SALAH PLUS Academy', style: TextStyle(color: Colors.white70, fontSize: 12)),
             const SizedBox(height: 8),
             Text(courseTitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('Progress Achieved: $pct% • 100% Free Forever', style: const TextStyle(color: SalahColors.softGold, fontSize: 12.5)),
+            Text('Progress Achieved: $pct%', style: const TextStyle(color: SalahColors.softGold, fontSize: 12.5)),
             const SizedBox(height: 6),
-            const Text('Reminder: For mastery of Quran recitation, review with a qualified teacher.',
+            const Text('For mastery of Quran recitation, review with a qualified teacher.',
                 textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 11)),
           ],
         ),
         actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.share_outlined, color: SalahColors.champagneGold),
+            label: const Text('Share', style: TextStyle(color: SalahColors.champagneGold)),
+            onPressed: () => ShareHelper.shareText(
+              title: 'SALAH PLUS Academy Certificate',
+              body: 'Completed "$courseTitle" ($pct% progress) in the SALAH PLUS Learning Academy!',
+            ),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: SalahColors.champagneGold, foregroundColor: SalahColors.deepEmerald),
             onPressed: () => Navigator.pop(ctx),
@@ -312,11 +537,11 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Arabic, Tajweed & Urdu Courses'),
+          title: const Text('Learning Academy & Courses'),
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
-              Tab(text: 'Courses (Free)'),
+              Tab(text: 'Courses (4)'),
               Tab(text: 'Arabic Letters'),
               Tab(text: 'Urdu Letters'),
               Tab(text: 'Quiz'),
@@ -325,7 +550,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
         ),
         body: TabBarView(
           children: [
-            // TAB 1: STRUCTURED FREE COURSES HUB
+            // TAB 1: FULL STRUCTURED COURSES WITH READABLE LESSONS
             ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -339,11 +564,11 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('SALAH PLUS ACADEMY • FREE FOREVER',
+                      Text('SALAH PLUS LEARNING ACADEMY',
                           style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
                       SizedBox(height: 4),
                       Text(
-                        'Structured Beginner → Intermediate → Advanced Quranic Arabic, Tajweed & Urdu courses with free local completion certificates (unlock at 80%).',
+                        '4 complete courses with 20 full illustrated lessons covering Quranic Arabic, Tajweed, Urdu Nastaliq & Pillars of Islam. Earn a certificate at 80%.',
                         style: TextStyle(color: Colors.white, fontSize: 13, height: 1.45),
                       ),
                     ],
@@ -366,7 +591,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                             Row(
                               children: [
                                 Expanded(child: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                                const SourceBadge(label: 'FREE'),
+                                SourceBadge(label: '${c.modules.length} Lessons'),
                               ],
                             ),
                             const SizedBox(height: 4),
@@ -384,9 +609,9 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Text('${c.modules.length} Modules • $pctInt% done', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                Text('$pctInt% completed', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                 const Spacer(),
-                                const Text('Open Course →', style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                                const Text('Start Learning →', style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
                               ],
                             ),
                           ],
@@ -398,7 +623,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
               ],
             ),
 
-            // TAB 2: Arabic 28 Letters — TAP TO HEAR
+            // TAB 2: Arabic Letters
             ListView.builder(
               padding: const EdgeInsets.all(14),
               itemCount: _arabicLetters.length + 1,
@@ -411,7 +636,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                       child: Padding(
                         padding: EdgeInsets.all(12),
                         child: Text(
-                          'Tap any letter card to hear its short pronunciation sound, and study its connected forms and mouth position (Makhraj).',
+                          'Tap any letter card to hear its pronunciation, and study its connected forms and mouth position (Makhraj).',
                           style: TextStyle(color: Colors.white, fontSize: 13),
                         ),
                       ),
@@ -426,10 +651,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                   child: Card(
                     child: ListTile(
                       onTap: () => _speak(rawId, '${l.$1} — ${l.$2}', 'Sound: ${l.$3}'),
-                      leading: SizedBox(
-                        width: 48,
-                        child: ArabicText(l.$1, size: 34, textAlign: TextAlign.center, color: SalahColors.champagneGold),
-                      ),
+                      leading: SizedBox(width: 48, child: ArabicText(l.$1, size: 34, textAlign: TextAlign.center, color: SalahColors.champagneGold)),
                       title: Text('${l.$2}  (${l.$3})', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('Forms: ${l.$4}\nTip: ${l.$5}', style: const TextStyle(fontSize: 12)),
                       isThreeLine: true,
@@ -449,7 +671,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
                   child: Padding(
                     padding: EdgeInsets.all(12),
                     child: Text(
-                      'Urdu uses all 28 Arabic letters PLUS these 9 extra letters shown in authentic Nastaliq script. Tap any card to hear it spoken.',
+                      'Urdu uses all 28 Arabic letters PLUS these 9 extra letters shown in Nastaliq script. Tap any card to hear it spoken.',
                       style: TextStyle(color: Colors.white, fontSize: 13),
                     ),
                   ),
@@ -480,7 +702,7 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
               ],
             ),
 
-            // TAB 4: Interactive Quiz
+            // TAB 4: Quiz
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -526,13 +748,28 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
   }
 }
 
+class _LessonData {
+  final String id;
+  final String title;
+  final String summary;
+  final String arabic;
+  final String content;
+  const _LessonData({
+    required this.id,
+    required this.title,
+    required this.summary,
+    required this.arabic,
+    required this.content,
+  });
+}
+
 class _CourseData {
   final String id;
   final String title;
   final String level;
   final String about;
   final List<String> resources;
-  final List<(String, String, String)> modules;
+  final List<_LessonData> modules;
   const _CourseData({
     required this.id,
     required this.title,

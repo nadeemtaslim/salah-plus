@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/l10n/app_l10n.dart';
+import '../../../core/services/audio_controller.dart';
 import '../../../core/services/local_db.dart';
+import '../../../core/services/native_bridge.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../core/services/update_checker.dart';
 import '../../../core/theme/salah_colors.dart';
@@ -391,6 +393,7 @@ class AboutScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
+    final audioState = ref.watch(audioControllerProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('About & Credits')),
       body: ListView(
@@ -412,53 +415,78 @@ class AboutScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 4.0.0+4\n'
+                'Version: 5.0.0+5\n'
                 'Package: com.salahplus.app\n'
                 'Creator & Maintainer: Haji Nadeem Taslim\n'
-                'Main Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
-                'Strict Free Forever Policy:\n'
-                '• No Subscriptions  • No IAP  • No Ads\n'
-                '• No Mandatory Login  • No Data Selling\n\n'
-                'Complete v4.0.0 Highlights:\n'
-                '• Animated Islamic Splash & Sliding-Bead Tasbih\n'
-                '• Horizontal 7-Day Prayer Strip & Full Hijri Date\n'
-                '• 15 Verified Reciters + True Gapless Quran Audio\n'
-                '• Lock-Screen Full-Screen 5-Scene Adhan Experience\n'
-                '• 114 Illustrated Quranic Surah Story Cards\n'
-                '• Free Arabic, Tajweed & Urdu Courses + Certificate\n'
-                '• Muezzin (Adhan/Iqamah), Imam & Jamaat Step Guide\n'
-                '• 3-Tab Namaz, Ramadan & Quran Khatam Tracker\n'
-                '• Free Explore Hub (Khutbahs, History, Ask Salah Plus)\n'
-                '• Authentic Natural Voices Only (AI TTS Naats Removed)',
+                'Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
+                'Highlights in v5.0.0:\n'
+                '• Full-Screen Animated Islamic Splash\n'
+                '• Edge-to-Edge Aligned Color-Coded Rakat Chart\n'
+                '• Visual Step-by-Step Muezzin, Iqamah & Imam Guide\n'
+                '• 4 Complete Courses (20 Full Lessons + Certificate)\n'
+                '• Expanded Dua Library (Hasbunallahu, Karb, Istighfar & more)\n'
+                '• Toggleable Quran Audio Bar + Per-Verse Play Button\n'
+                '• Islamic Calendar History & 12-Month Significance\n'
+                '• Adhan Visual Screen ON/OFF Toggle\n'
+                '• One-Tap In-App APK Auto-Download & Installer\n'
+                '• Full-Text Share with App Attribution Everywhere',
                 style: const TextStyle(height: 1.6),
               ),
             ),
           ),
+          if (audioState.updateStatus == 'downloading') ...[
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Downloading Update... ${audioState.updateProgress}%', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(value: audioState.updateProgress / 100.0, color: SalahColors.champagneGold),
+                  ],
+                ),
+              ),
+            ),
+          ] else if (audioState.updateStatus == 'error') ...[
+            const SizedBox(height: 10),
+            Text('Update error: ${audioState.updateError}', style: const TextStyle(color: SalahColors.errorRose, fontSize: 12.5)),
+          ],
           const SizedBox(height: 14),
           ElevatedButton.icon(
-            onPressed: () async {
-              final info = await AppUpdateService.checkForUpdates(
-                owner: s.updateRepoOwner,
-                repo: s.updateRepoName,
-              );
-              if (context.mounted) {
-                if (info == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('No release/update.json found yet on ${s.updateRepoOwner}/${s.updateRepoName}.')),
-                  );
-                } else if (info.hasUpdate) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Update ${info.latestVersion} available! ${info.notes}')),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('You are on the latest version (${info.currentVersion}).')),
-                  );
-                }
-              }
-            },
+            onPressed: audioState.updateStatus == 'downloading'
+                ? null
+                : () async {
+                    final info = await AppUpdateService.checkForUpdates(
+                      owner: s.updateRepoOwner,
+                      repo: s.updateRepoName,
+                    );
+                    if (!context.mounted) return;
+                    if (info == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('No update manifest found yet on ${s.updateRepoOwner}/${s.updateRepoName}.')),
+                      );
+                    } else if (info.hasUpdate && info.hasDirectApk) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Downloading v${info.latestVersion} inside app...')),
+                      );
+                      await NativeBridge.downloadAndInstallApk(
+                        url: info.apkUrl,
+                        fileName: 'SalahPlus-v${info.latestVersion}.apk',
+                      );
+                    } else if (info.hasUpdate) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Update ${info.latestVersion} available! ${info.notes}')),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('You are on the latest version (${info.currentVersion}).')),
+                      );
+                    }
+                  },
             icon: const Icon(Icons.system_update_outlined),
-            label: Text('Check Updates (${s.updateRepoOwner}/${s.updateRepoName})'),
+            label: const Text('Check & Install Update'),
           ),
         ],
       ),

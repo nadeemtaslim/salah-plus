@@ -264,6 +264,22 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> downloadAndInstallApk({
+    required String url,
+    String fileName = 'SalahPlus-update.apk',
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('downloadAndInstallApk', {
+            'url': url,
+            'fileName': fileName,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> pauseAudio() async {
     if (!_isAndroid) return;
     try {

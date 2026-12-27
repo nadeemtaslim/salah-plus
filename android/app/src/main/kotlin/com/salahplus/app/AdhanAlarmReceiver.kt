@@ -44,10 +44,11 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             body: String,
             channel: String,
             audioUrl: String?,
-            vibrate: Boolean
+            vibrate: Boolean,
+            showVisual: Boolean = true
         ) {
             ensureChannels(context)
-            val isAdhanCall = !audioUrl.isNullOrBlank() && channel == "adhan_channel"
+            val isAdhanCall = showVisual && !audioUrl.isNullOrBlank() && channel == "adhan_channel"
             val adhanId = if (!audioUrl.isNullOrBlank() && audioUrl.startsWith("raw://")) {
                 audioUrl.removePrefix("raw://")
             } else "adhan_makkah"
@@ -116,7 +117,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 val channel = intent.getStringExtra("channel") ?: "adhan_channel"
                 val audioUrl = intent.getStringExtra("audioUrl")
                 val vibrate = intent.getBooleanExtra("vibrate", true)
-                showPrayerNotification(context, id, title, body, channel, audioUrl, vibrate)
+                val showVisual = intent.getBooleanExtra("showVisual", true)
+                showPrayerNotification(context, id, title, body, channel, audioUrl, vibrate, showVisual)
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
@@ -146,6 +148,7 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 putExtra("channel", obj.optString("channel", "adhan_channel"))
                 putExtra("audioUrl", obj.optString("audioUrl", ""))
                 putExtra("vibrate", obj.optBoolean("vibrate", true))
+                putExtra("showVisual", obj.optBoolean("showVisual", true))
             }
             val pi = PendingIntent.getBroadcast(
                 context, reqCode, i2, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

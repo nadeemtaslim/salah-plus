@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -98,6 +99,17 @@ class _WazifaScreenState extends State<WazifaScreen> {
                           ),
                           const Spacer(),
                           TextButton(onPressed: () => setState(() => _counts[w.$1] = 0), child: const Text('Reset')),
+                          IconButton(
+                            tooltip: 'Share Wazifa',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.share_outlined, size: 19, color: SalahColors.champagneGold),
+                            onPressed: () => ShareHelper.shareText(
+                              title: '${w.$2} (${w.$5}×)',
+                              arabic: w.$3,
+                              transliteration: w.$4,
+                              body: w.$6,
+                            ),
+                          ),
                         ],
                       ),
                     ],

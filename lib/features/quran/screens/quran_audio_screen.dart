@@ -122,16 +122,36 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
                     const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: [0.75, 1.0, 1.25, 1.5].map((sp) => Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: ChoiceChip(
-                              label: Text('${sp}x', style: TextStyle(fontSize: 11, color: _speed == sp ? SalahColors.deepEmerald : Colors.white)),
-                              selected: _speed == sp,
-                              selectedColor: SalahColors.champagneGold,
-                              backgroundColor: Colors.white12,
-                              onSelected: (_) => setState(() => _speed = sp),
+                      children: [0.75, 1.0, 1.25, 1.5].map((sp) {
+                        final active = _speed == sp;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: ChoiceChip(
+                            showCheckmark: active,
+                            checkmarkColor: SalahColors.deepEmerald,
+                            label: Text(
+                              '${sp}x',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: active ? SalahColors.deepEmerald : SalahColors.ivoryWhite,
+                              ),
                             ),
-                          )).toList(),
+                            selected: active,
+                            selectedColor: SalahColors.champagneGold,
+                            backgroundColor: const Color(0xFF0A4D3C),
+                            color: WidgetStateProperty.resolveWith((states) {
+                              if (states.contains(WidgetState.selected)) return SalahColors.champagneGold;
+                              return const Color(0xFF0B4F3E);
+                            }),
+                            side: BorderSide(
+                              color: active ? SalahColors.champagneGold : SalahColors.champagneGold.withValues(alpha: 0.55),
+                              width: 1.2,
+                            ),
+                            onSelected: (_) => setState(() => _speed = sp),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ],
                 ),

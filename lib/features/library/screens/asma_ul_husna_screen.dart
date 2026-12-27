@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../../core/services/content_repository.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -59,6 +59,20 @@ class _AsmaUlHusnaScreenState extends State<AsmaUlHusnaScreen> {
                         Text(item['transliteration'].toString(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 8),
                         Text(meaning.toString(), style: const TextStyle(color: SalahColors.ivoryWhite, fontSize: 16), textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: SalahColors.softGold,
+                            side: const BorderSide(color: SalahColors.champagneGold),
+                          ),
+                          onPressed: () => ShareHelper.shareText(
+                            title: 'Asma ul Husna #${item['number']} — ${item['transliteration']}',
+                            arabic: item['name'].toString(),
+                            body: meaning.toString(),
+                          ),
+                          icon: const Icon(Icons.share_outlined, size: 18),
+                          label: const Text('Share Name'),
+                        ),
                       ],
                     ),
                   ),
@@ -117,7 +131,11 @@ class _AsmaUlHusnaScreenState extends State<AsmaUlHusnaScreen> {
                     final meaning = ((item['en'] as Map?)?['meaning'] ?? '').toString();
                     return InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => Share.share('${item['name']} — ${item['transliteration']} ($meaning) • #${item['number']} of Asma ul Husna via Salah Plus'),
+                      onTap: () => ShareHelper.shareText(
+                        title: 'Asma ul Husna #${item['number']} — ${item['transliteration']}',
+                        arabic: item['name'].toString(),
+                        body: meaning,
+                      ),
                       child: Card(
                         child: Padding(
                           padding: const EdgeInsets.all(12),

@@ -11,6 +11,9 @@ class AudioPlaybackState {
   final int queueIndex;
   final String error;
   final ({String route, String adhanId, String title})? pendingAdhanRoute;
+  final int updateProgress;
+  final String updateStatus; // idle, downloading, done, error
+  final String updateError;
 
   const AudioPlaybackState({
     this.status = 'idle',
@@ -21,6 +24,9 @@ class AudioPlaybackState {
     this.queueIndex = -1,
     this.error = '',
     this.pendingAdhanRoute,
+    this.updateProgress = 0,
+    this.updateStatus = 'idle',
+    this.updateError = '',
   });
 
   bool get isVisible => status != 'idle' && status != 'stopped';
@@ -37,6 +43,9 @@ class AudioPlaybackState {
     String? error,
     ({String route, String adhanId, String title})? pendingAdhanRoute,
     bool clearPendingRoute = false,
+    int? updateProgress,
+    String? updateStatus,
+    String? updateError,
   }) =>
       AudioPlaybackState(
         status: status ?? this.status,
@@ -47,6 +56,9 @@ class AudioPlaybackState {
         queueIndex: queueIndex ?? this.queueIndex,
         error: error ?? this.error,
         pendingAdhanRoute: clearPendingRoute ? null : (pendingAdhanRoute ?? this.pendingAdhanRoute),
+        updateProgress: updateProgress ?? this.updateProgress,
+        updateStatus: updateStatus ?? this.updateStatus,
+        updateError: updateError ?? this.updateError,
       );
 }
 
@@ -88,6 +100,19 @@ class AudioController extends StateNotifier<AudioPlaybackState> {
             title: (event['title'] ?? 'Adhan Call to Prayer').toString(),
           ),
         );
+        return;
+      }
+      if (st == 'update_progress') {
+        final pct = (event['progress'] is num) ? (event['progress'] as num).toInt() : 0;
+        state = state.copyWith(updateStatus: 'downloading', updateProgress: pct, updateError: '');
+        return;
+      }
+      if (st == 'update_done') {
+        state = state.copyWith(updateStatus: 'done', updateProgress: 100, updateError: '');
+        return;
+      }
+      if (st == 'update_error') {
+        state = state.copyWith(updateStatus: 'error', updateError: (event['error'] ?? 'Download failed').toString());
         return;
       }
       if (st.isNotEmpty) {

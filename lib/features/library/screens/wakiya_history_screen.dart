@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
@@ -96,6 +97,16 @@ class _WakiyaHistoryScreenState extends State<WakiyaHistoryScreen> {
                               const Icon(Icons.history_edu_outlined, color: SalahColors.champagneGold, size: 20),
                               const SizedBox(width: 8),
                               Expanded(child: Text(s.$2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                              IconButton(
+                                tooltip: 'Share Story',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.share_outlined, size: 18, color: SalahColors.champagneGold),
+                                onPressed: () => ShareHelper.shareText(
+                                  title: s.$2,
+                                  body: s.$4,
+                                  source: '${s.$1} • ${s.$3}',
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 6),

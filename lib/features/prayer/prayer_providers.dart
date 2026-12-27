@@ -123,6 +123,7 @@ Future<void> syncAlarmsAndWidgets({
         'channel': 'adhan_channel',
         'audioUrl': useFajrAdhan ? 'raw://adhan_fajr' : adhanAudio,
         'vibrate': true,
+        'showVisual': settings.adhanShowVisual,
       });
     }
     final azan = r.azan;
@@ -135,6 +136,7 @@ Future<void> syncAlarmsAndWidgets({
         'channel': 'adhan_channel',
         'audioUrl': adhanAudio,
         'vibrate': true,
+        'showVisual': settings.adhanShowVisual,
       });
     }
     final jamaat = r.jamaat;
@@ -177,6 +179,7 @@ Future<void> syncAlarmsAndWidgets({
           ? 'raw://adhan_fajr'
           : adhanAudio,
       'vibrate': true,
+      'showVisual': settings.adhanShowVisual,
     });
   }
 

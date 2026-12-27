@@ -7,6 +7,7 @@ class UpdateInfo {
   final String title;
   final String notes;
   final String downloadUrl;
+  final String apkUrl;
   final bool hasUpdate;
 
   const UpdateInfo({
@@ -15,16 +16,17 @@ class UpdateInfo {
     required this.title,
     required this.notes,
     required this.downloadUrl,
+    this.apkUrl = '',
     required this.hasUpdate,
   });
+
+  bool get hasDirectApk => apkUrl.toLowerCase().endsWith('.apk');
 }
 
-/// Checks Haji Nadeem Taslim's main GitHub repository for update notifications!
-/// Supports either:
-/// 1. GitHub Releases API: /repos/{owner}/{repo}/releases/latest
-/// 2. Direct update.json manifest in main branch: raw.githubusercontent.com/{owner}/{repo}/main/update.json
+/// Checks Haji Nadeem Taslim's main GitHub repository for update notifications
+/// and resolves the direct `.apk` URL for one-tap in-app download & install!
 class AppUpdateService {
-  static const String currentVersion = '4.0.0';
+  static const String currentVersion = '5.0.0';
 
   static int _compareSemver(String a, String b) {
     final pa = a.replaceFirst(RegExp(r'^[vV]'), '').split('.').map((e) => int.tryParse(e) ?? 0).toList();
@@ -41,44 +43,62 @@ class AppUpdateService {
     String owner = 'nadeemtaslim',
     String repo = 'salah-plus',
   }) async {
-    // 1. Try update.json on main branch first (works even for simple commits!)
+    // 1. Try update.json manifest first
     try {
       final r = await http
           .get(Uri.parse('https://raw.githubusercontent.com/$owner/$repo/main/update.json'))
           .timeout(const Duration(seconds: 6));
       if (r.statusCode == 200) {
         final d = jsonDecode(r.body) as Map<String, dynamic>;
-        final ver = (d['version'] ?? currentVersion).toString();
+        final latest = (d['version'] ?? currentVersion).toString();
+        final apk = (d['apk_url_arm64'] ?? d['apk_url'] ?? '').toString();
+        final fallbackUrl = (d['download_url'] ?? 'https://github.com/$owner/$repo/releases/latest').toString();
         return UpdateInfo(
-          latestVersion: ver,
+          latestVersion: latest,
           currentVersion: currentVersion,
-          title: (d['title'] ?? 'Salah Plus Update $ver').toString(),
+          title: (d['title'] ?? 'Salah Plus Update').toString(),
           notes: (d['notes'] ?? '').toString(),
-          downloadUrl: (d['download_url'] ?? 'https://github.com/$owner/$repo').toString(),
-          hasUpdate: _compareSemver(ver, currentVersion) > 0,
+          downloadUrl: apk.isNotEmpty ? apk : fallbackUrl,
+          apkUrl: apk.isNotEmpty ? apk : (fallbackUrl.toLowerCase().endsWith('.apk') ? fallbackUrl : ''),
+          hasUpdate: _compareSemver(latest, currentVersion) > 0,
         );
       }
     } catch (_) {}
 
-    // 2. Fallback to GitHub Releases API
+    // 2. Fallback: GitHub Releases API (auto-picks arm64 APK asset!)
     try {
       final r = await http
-          .get(Uri.parse('https://api.github.com/repos/$owner/$repo/releases/latest'))
+          .get(
+            Uri.parse('https://api.github.com/repos/$owner/$repo/releases/latest'),
+            headers: const {'Accept': 'application/vnd.github+json'},
+          )
           .timeout(const Duration(seconds: 6));
       if (r.statusCode == 200) {
         final d = jsonDecode(r.body) as Map<String, dynamic>;
-        final tag = (d['tag_name'] ?? currentVersion).toString();
+        final latest = (d['tag_name'] ?? currentVersion).toString().replaceFirst(RegExp(r'^[vV]'), '');
+        final assets = (d['assets'] as List?) ?? const [];
+        String apkUrl = '';
+        for (final a in assets) {
+          final dl = (a['browser_download_url'] ?? '').toString();
+          if (dl.toLowerCase().contains('arm64') && dl.toLowerCase().endsWith('.apk')) {
+            apkUrl = dl;
+            break;
+          }
+          if (apkUrl.isEmpty && dl.toLowerCase().endsWith('.apk')) {
+            apkUrl = dl;
+          }
+        }
         return UpdateInfo(
-          latestVersion: tag,
+          latestVersion: latest,
           currentVersion: currentVersion,
-          title: (d['name'] ?? 'Salah Plus $tag').toString(),
+          title: (d['name'] ?? 'Salah Plus $latest').toString(),
           notes: (d['body'] ?? '').toString(),
-          downloadUrl: (d['html_url'] ?? 'https://github.com/$owner/$repo').toString(),
-          hasUpdate: _compareSemver(tag, currentVersion) > 0,
+          downloadUrl: apkUrl.isNotEmpty ? apkUrl : (d['html_url'] ?? 'https://github.com/$owner/$repo').toString(),
+          apkUrl: apkUrl,
+          hasUpdate: _compareSemver(latest, currentVersion) > 0,
         );
       }
     } catch (_) {}
-
     return null;
   }
 }

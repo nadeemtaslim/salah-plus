@@ -276,7 +276,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 14),
             const Text(
-              '100% FREE FOREVER • NO ADS • NO SUBSCRIPTIONS • NO TRACKERS',
+              'SALAH PLUS • BY HAJI NADEEM TASLIM',
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.w800, color: SalahColors.champagneGold, fontSize: 12),
             ),

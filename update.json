@@ -1,6 +1,8 @@
 {
-  "version": "4.0.0",
-  "title": "SALAH PLUS v4.0.0 — Animated, Gapless & Free Courses Edition",
-  "notes": "2-line SALAH PLUS / By Haji Nadeem Taslim header, full Hijri date & crisp hero badges, animated Islamic starlight splash, Muslim Pro-style 7-day Salah calendar strip (zero ads!), true gapless continuous Quran audio with 15 CDN-verified reciters (64/128kbps), lock-screen full-screen 5-scene Adhan visual intent, animated 3D sliding-bead Tasbih, color-coded Rakat chart without asterisks, 1-to-1 aligned 6-posture Salah guide, full Muezzin/Iqamah/Imam/Jamaat role guide, 114 illustrated Quranic Surah Story cards, Free Arabic/Tajweed/Urdu Courses with 80% certificate, 3-tab Namaz/Ramadan/Quran Khatam tracker, Free Explore Islamic Hub, and robotic AI Naat/walkthrough voices removed in favor of authentic natural-voice links.",
-  "download_url": "https://github.com/nadeemtaslim/salah-plus/releases/latest"
+  "version": "5.0.0",
+  "title": "SALAH PLUS v5.0.0",
+  "notes": "Full-screen animated Islamic splash, fixed white speed chips & global chip theme, toggleable Quran Continuous Audio Bar with dedicated per-verse play button, expanded Dua Library (Hasbunallahu, Hasbiyallahu, Sayyidul Istighfar, Ayatul Kursi, Dua al-Karb, Ya Hayyu Ya Qayyum & more) with swipeable card reader, 4 complete structured courses (20 full lessons + certificate), Islamic Calendar history of this day & 12-month significance, aligned edge-to-edge Rakat grid, visual step-by-step Muezzin/Iqamah/Imam guide with full post-Salah Imam Dua, Adhan visual screen ON/OFF toggle, automatic in-app APK download & installer, and full-text Share with SALAH PLUS app name everywhere.",
+  "apk_url_arm64": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-arm64-v8a.apk",
+  "apk_url_armv7": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-armeabi-v7a.apk",
+  "download_url": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-arm64-v8a.apk"
 }

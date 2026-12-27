@@ -111,5 +111,16 @@ void main() {
       expect(AudioController.ayahUrl('ar.saoodshuraym', 1), contains('/64/ar.saoodshuraym/1.mp3'));
       expect(AudioController.ayahUrl('ar.abdulbasitmurattal', 1), contains('/64/ar.abdulbasitmurattal/1.mp3'));
     });
+
+    test('v5 expanded Duas include Hasbunallahu, Sayyidul Istighfar, Ayatul Kursi & Dua al-Karb', () async {
+      final duas = await ContentRepository.instance.getQuranicDuas();
+      final text = duas.map((d) => '${d.title} ${d.tr} ${d.en}').join(' ').toLowerCase();
+      expect(duas.length, greaterThanOrEqualTo(300));
+      expect(text.contains('hasbunallah'), isTrue);
+      expect(text.contains('hasbiyallah'), isTrue);
+      expect(text.contains('sayyidul istighfar'), isTrue);
+      expect(text.contains('ayatul kursi'), isTrue);
+      expect(text.contains('karb'), isTrue);
+    });
   });
 }

@@ -11,8 +11,8 @@ class ExploreIslamicHubScreen extends StatelessWidget {
 
   static const _categories = [
     (
-      'Free Academy & Courses',
-      'Quranic Arabic, Tajweed (Makharij, Sifaat, Waqf) & Urdu Nastaliq — with free certificate.',
+      'Islamic Academy & Courses',
+      'Quranic Arabic, Tajweed (Makharij, Sifaat, Waqf) & Urdu Nastaliq — with completion certificate.',
       Icons.school_outlined,
       '/learn-languages',
     ),
@@ -35,8 +35,8 @@ class ExploreIslamicHubScreen extends StatelessWidget {
       '/wakiya',
     ),
     (
-      'Ask Salah Plus (Unlimited Free)',
-      'Instant source-cited answers across Quran, Hadith, Duas & 99 Names — no paywall, no token limit.',
+      'Ask Salah Plus',
+      'Instant source-cited answers across Quran, Hadith, Duas & 99 Names.',
       Icons.question_answer_outlined,
       '/ask',
     ),
@@ -75,7 +75,7 @@ class ExploreIslamicHubScreen extends StatelessWidget {
     ),
     (
       'Natural Voice Naats & 99 Names',
-      'Authentic human Naat Khwans & Asma ul Husna recitations (no AI voices).',
+      'Authentic human Naat Khwans & Asma ul Husna recitations.',
       'https://www.youtube.com/results?search_query=beautiful+naat+and+99+names+of+allah+recitation',
       Icons.music_note_outlined,
     ),
@@ -84,7 +84,7 @@ class ExploreIslamicHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Explore Islamic Hub (Free)')),
+      appBar: AppBar(title: const Text('Explore Islamic Hub')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -100,22 +100,22 @@ class ExploreIslamicHubScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text('FREE ALTERNATIVE TO PAID APPS',
+                    Text('ISLAMIC DISCOVERY HUB',
                         style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                     Spacer(),
-                    SourceBadge(label: '₹0 FOREVER', onDark: true),
+                    SourceBadge(label: 'SALAH PLUS', onDark: true),
                   ],
                 ),
                 SizedBox(height: 8),
                 Text(
-                  'Academy, Surah Stories, History, Unlimited Ask Salah Plus, 15 Verified Reciters & Curated Khutbahs — zero subscriptions, zero ads.',
+                  'Academy, Surah Stories, Islamic History, Ask Salah Plus, 15 Verified Reciters & Curated Khutbahs — all in one companion.',
                   style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.48),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          const SectionHeader(title: 'Built-In Free Experiences (Offline Ready)'),
+          const SectionHeader(title: 'Built-In Experiences (Offline Ready)'),
           const SizedBox(height: 8),
           ..._categories.map((c) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
