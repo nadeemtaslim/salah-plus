@@ -8,17 +8,43 @@ import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
 class HadithLibraryScreen extends ConsumerStatefulWidget {
-  const HadithLibraryScreen({super.key});
+  final String? initialCollection;
+  final String? initialHadithNum;
+
+  const HadithLibraryScreen({
+    super.key,
+    this.initialCollection,
+    this.initialHadithNum,
+  });
 
   @override
   ConsumerState<HadithLibraryScreen> createState() => _HadithLibraryScreenState();
 }
 
 class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
-  String _collection = 'bukhari';
-  String _query = '';
+  late String _collection;
+  late String _query;
   bool _showArabic = true;
   int _visibleCount = 40;
+  late final TextEditingController _searchCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _collection = (widget.initialCollection?.isNotEmpty == true)
+        ? widget.initialCollection!
+        : 'bukhari';
+    _query = (widget.initialHadithNum?.isNotEmpty == true)
+        ? widget.initialHadithNum!.trim().toLowerCase()
+        : '';
+    _searchCtrl = TextEditingController(text: widget.initialHadithNum ?? '');
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   static const _collections = [
     ('bukhari', 'Sahih al-Bukhari', '7,589 • AR/EN/UR/BN'),
@@ -38,7 +64,7 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Complete Hadith Library'),
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Complete Hadith Library')),
         actions: [
           IconButton(
             tooltip: 'Duas from Hadith (with Transliteration)',
@@ -123,6 +149,7 @@ class _HadithLibraryScreenState extends ConsumerState<HadithLibraryScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: TextField(
+              controller: _searchCtrl,
               onChanged: (v) => setState(() {
                 _query = v.trim().toLowerCase();
                 _visibleCount = 40;

@@ -173,6 +173,8 @@ class DuaItem {
   final String ur;
   final String bn;
   final String tr;
+  final int surah;
+  final int ayah;
 
   const DuaItem({
     required this.id,
@@ -189,6 +191,8 @@ class DuaItem {
     required this.ur,
     required this.bn,
     required this.tr,
+    this.surah = 0,
+    this.ayah = 0,
   });
 
   String translationFor(String lang) {
@@ -221,6 +225,8 @@ class DuaItem {
         ur: (j['ur'] ?? j['en'] ?? '').toString(),
         bn: (j['bn'] ?? j['en'] ?? '').toString(),
         tr: (j['tr'] ?? '').toString(),
+        surah: (j['surah'] as num?)?.toInt() ?? 0,
+        ayah: (j['ayah'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -410,5 +416,31 @@ class ContentRepository {
       }
     }
     return results;
+  }
+
+  Map<String, dynamic>? _storyLibrary;
+  Map<String, String>? _surahIntros;
+
+  /// MIT-licensed 211 sourced Islamic stories + 211 deep readings across 9 shelves (SamaOmmy/IQRA, 4cc11f4).
+  Future<Map<String, dynamic>> getStoryLibrary() async {
+    if (_storyLibrary != null) return _storyLibrary!;
+    final raw = await rootBundle.loadString('assets/data/islamic_stories_211.json');
+    _storyLibrary = jsonDecode(raw) as Map<String, dynamic>;
+    return _storyLibrary!;
+  }
+
+  /// MIT-licensed 114 Surah introductions (SamaOmmy/IQRA, 4cc11f4).
+  Future<Map<String, String>> getSurahIntros() async {
+    if (_surahIntros != null) return _surahIntros!;
+    final raw = await rootBundle.loadString('assets/data/surah_intros.json');
+    final map = (jsonDecode(raw) as Map<String, dynamic>)['intros'] as Map<String, dynamic>;
+    _surahIntros = map.map((k, v) => MapEntry(k, v.toString()));
+    return _surahIntros!;
+  }
+
+  /// Returns cached real Surah name (e.g. "Al-Baqarah") immediately, or falls back to "Al-Fatihah" lookup.
+  Future<String> getSurahName(int surahNumber) async {
+    final surahs = await getSurahs();
+    return surahs[(surahNumber - 1).clamp(0, surahs.length - 1)].englishName;
   }
 }

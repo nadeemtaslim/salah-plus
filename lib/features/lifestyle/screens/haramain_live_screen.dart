@@ -57,7 +57,7 @@ class _HaramainLiveScreenState extends State<HaramainLiveScreen> {
         '${ksa.hour.toString().padLeft(2, '0')}:${ksa.minute.toString().padLeft(2, '0')}:${ksa.second.toString().padLeft(2, '0')} AST';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Makkah & Madinah Live')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Makkah & Madinah Live'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

@@ -77,10 +77,18 @@ final appRouter = GoRouter(
       builder: (_, st) => QuranReaderScreen(
         surahNumber: int.tryParse(st.pathParameters['surah'] ?? '1') ?? 1,
         initialAyah: int.tryParse(st.uri.queryParameters['ayah'] ?? '1') ?? 1,
+        startKindleMode: st.uri.queryParameters['kindle'] == '1',
       ),
     ),
     GoRoute(path: '/surah-stories', builder: (_, __) => const SurahStoriesScreen()),
-    GoRoute(path: '/tafsir', builder: (_, __) => const TafsirTaskhirScreen()),
+    GoRoute(
+      path: '/tafsir',
+      builder: (_, st) => TafsirTaskhirScreen(
+        initialSurah: int.tryParse(st.uri.queryParameters['surah'] ?? '1') ?? 1,
+        initialAyah: int.tryParse(st.uri.queryParameters['ayah'] ?? '1') ?? 1,
+        initialLang: st.uri.queryParameters['lang'],
+      ),
+    ),
     GoRoute(path: '/quran-audio', builder: (_, __) => const QuranAudioScreen()),
     GoRoute(path: '/quran-hifz', builder: (_, __) => const QuranHifzScreen()),
     GoRoute(path: '/monthly-timetable', builder: (_, __) => const MonthlyTimetableScreen()),
@@ -97,7 +105,13 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(path: '/qibla', builder: (_, __) => const QiblaScreen()),
-    GoRoute(path: '/hadith', builder: (_, __) => const HadithLibraryScreen()),
+    GoRoute(
+      path: '/hadith',
+      builder: (_, st) => HadithLibraryScreen(
+        initialCollection: st.uri.queryParameters['collection'],
+        initialHadithNum: st.uri.queryParameters['num'],
+      ),
+    ),
     GoRoute(path: '/dua', builder: (_, __) => const DuaAzkarScreen()),
     GoRoute(path: '/azkar', builder: (_, __) => const DuaAzkarScreen(guidedAzkarMode: true)),
     GoRoute(path: '/tasbih', builder: (_, __) => const TasbihScreen()),
@@ -162,12 +176,13 @@ class SalahPlusApp extends ConsumerWidget {
       themeMode: mode,
       builder: (context, child) {
         final mq = MediaQuery.of(context);
+        final clampedScaler = s.seniorLargeText
+            ? const TextScaler.linear(1.18)
+            : mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15);
         return Directionality(
           textDirection: langObj.isRtl ? TextDirection.rtl : TextDirection.ltr,
           child: MediaQuery(
-            data: mq.copyWith(
-              textScaler: s.seniorLargeText ? const TextScaler.linear(1.22) : mq.textScaler,
-            ),
+            data: mq.copyWith(textScaler: clampedScaler),
             child: child ?? const SizedBox.shrink(),
           ),
         );

@@ -24,6 +24,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.view.Surface
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -38,6 +39,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -56,6 +58,8 @@ class MainActivity : FlutterActivity() {
     private var pendingAudioPickResult: MethodChannel.Result? = null
     private var compassLat = 22.5726f
     private var compassLng = 88.3639f
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -218,6 +222,33 @@ class MainActivity : FlutterActivity() {
                             downloadAndInstallApk(url, fileName)
                             result.success(true)
                         }
+                    }
+                    "speakText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val lang = call.argument<String>("lang") ?: "ar"
+                        if (tts == null) {
+                            tts = TextToSpeech(this) { status ->
+                                ttsReady = status == TextToSpeech.SUCCESS
+                                if (ttsReady) {
+                                    val loc = if (lang == "ar") Locale("ar") else Locale.ENGLISH
+                                    val res = tts?.setLanguage(loc)
+                                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                        tts?.language = Locale.ENGLISH
+                                    }
+                                    tts?.setSpeechRate(0.82f)
+                                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "salah_tts")
+                                }
+                            }
+                        } else if (ttsReady) {
+                            val loc = if (lang == "ar") Locale("ar") else Locale.ENGLISH
+                            val res = tts?.setLanguage(loc)
+                            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                tts?.language = Locale.ENGLISH
+                            }
+                            tts?.setSpeechRate(0.82f)
+                            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "salah_tts")
+                        }
+                        result.success(true)
                     }
                     "pauseAudio" -> {
                         startService(Intent(this, AdhanAudioService::class.java).apply { action = AdhanAudioService.ACTION_PAUSE })
@@ -470,12 +501,18 @@ class MainActivity : FlutterActivity() {
             val pi = PendingIntent.getBroadcast(this, id, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
             if (pi != null) am.cancel(pi)
         }
-        // Also daily hadith IDs 2001..2020
-        for (id in 2001..2020) {
+        // Daily Hadith (2001..2007), Verse (2101..2107), and Dua (2201..2207)
+        for (id in 2001..2220) {
             val intent = Intent(this, AdhanAlarmReceiver::class.java).apply { action = AdhanAlarmReceiver.ACTION_PRAYER_ALARM }
             val pi = PendingIntent.getBroadcast(this, id, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
             if (pi != null) am.cancel(pi)
         }
+    }
+
+    override fun onDestroy() {
+        try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
+        tts = null
+        super.onDestroy()
     }
 
     private fun getNotificationHealth(): Map<String, Any> {

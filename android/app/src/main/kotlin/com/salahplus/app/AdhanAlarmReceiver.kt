@@ -15,6 +15,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_PRAYER_ALARM = "com.salahplus.app.ACTION_PRAYER_ALARM"
         const val ACTION_STOP_ADHAN = "com.salahplus.app.ACTION_STOP_ADHAN"
+        const val ACTION_SNOOZE_ADHAN = "com.salahplus.app.ACTION_SNOOZE_ADHAN"
+        const val ACTION_MUTE_ADHAN = "com.salahplus.app.ACTION_MUTE_ADHAN"
 
         fun ensureChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -63,9 +65,26 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             val openPi = PendingIntent.getActivity(
                 context, id, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val stopIntent = Intent(context, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP_ADHAN }
+            val stopIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
+                action = ACTION_STOP_ADHAN
+                putExtra("notif_id", id)
+            }
             val stopPi = PendingIntent.getBroadcast(
                 context, 9999, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val muteIntent = Intent(context, AdhanAlarmReceiver::class.java).apply { action = ACTION_MUTE_ADHAN }
+            val mutePi = PendingIntent.getBroadcast(
+                context, 9998, muteIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val snoozeIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
+                action = ACTION_SNOOZE_ADHAN
+                putExtra("id", id)
+                putExtra("title", title)
+                putExtra("body", body)
+                putExtra("channel", channel)
+            }
+            val snoozePi = PendingIntent.getBroadcast(
+                context, 9997, snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val builder = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_salah_plus)
@@ -84,7 +103,9 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             }
             if (vibrate) builder.setVibrate(longArrayOf(0, 350, 200, 350))
             if (!audioUrl.isNullOrBlank()) {
-                builder.addAction(0, "Stop Audio", stopPi)
+                builder.addAction(0, "Stop Adhan", stopPi)
+                builder.addAction(0, "Mute", mutePi)
+                builder.addAction(0, "Remind +10m", snoozePi)
                 val svc = Intent(context, AdhanAudioService::class.java).apply {
                     action = AdhanAudioService.ACTION_PLAY
                     putExtra("url", audioUrl)
@@ -109,6 +130,48 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 context.startService(Intent(context, AdhanAudioService::class.java).apply {
                     action = AdhanAudioService.ACTION_STOP
                 })
+                val nid = intent.getIntExtra("notif_id", -1)
+                if (nid > 0) {
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(nid)
+                }
+            }
+            ACTION_MUTE_ADHAN -> {
+                context.startService(Intent(context, AdhanAudioService::class.java).apply {
+                    action = AdhanAudioService.ACTION_PAUSE
+                })
+            }
+            ACTION_SNOOZE_ADHAN -> {
+                context.startService(Intent(context, AdhanAudioService::class.java).apply {
+                    action = AdhanAudioService.ACTION_STOP
+                })
+                val reqCode = 9500 + (intent.getIntExtra("id", 1001) % 400)
+                val title = intent.getStringExtra("title") ?: "Prayer Reminder"
+                val body = intent.getStringExtra("body") ?: "Reminder: time for prayer."
+                val i2 = Intent(context, AdhanAlarmReceiver::class.java).apply {
+                    action = ACTION_PRAYER_ALARM
+                    putExtra("id", reqCode)
+                    putExtra("title", "$title (Reminder)")
+                    putExtra("body", body)
+                    putExtra("channel", "waqt_channel")
+                    putExtra("audioUrl", "")
+                    putExtra("vibrate", true)
+                    putExtra("showVisual", false)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    context, reqCode, i2, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val triggerAt = System.currentTimeMillis() + 10 * 60 * 1000L
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                    } else {
+                        am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                    }
+                } catch (_: SecurityException) {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                }
             }
             ACTION_PRAYER_ALARM -> {
                 val id = intent.getIntExtra("id", 1001)

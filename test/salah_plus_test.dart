@@ -112,15 +112,43 @@ void main() {
       expect(AudioController.ayahUrl('ar.abdulbasitmurattal', 1), contains('/64/ar.abdulbasitmurattal/1.mp3'));
     });
 
-    test('v5 expanded Duas include Hasbunallahu, Sayyidul Istighfar, Ayatul Kursi & Dua al-Karb', () async {
+    test('v6 expanded Duas include all requested Hisnul Muslim supplications', () async {
       final duas = await ContentRepository.instance.getQuranicDuas();
       final text = duas.map((d) => '${d.title} ${d.tr} ${d.en}').join(' ').toLowerCase();
-      expect(duas.length, greaterThanOrEqualTo(300));
+      expect(duas.length, greaterThanOrEqualTo(310));
       expect(text.contains('hasbunallah'), isTrue);
       expect(text.contains('hasbiyallah'), isTrue);
       expect(text.contains('sayyidul istighfar'), isTrue);
       expect(text.contains('ayatul kursi'), isTrue);
       expect(text.contains('karb'), isTrue);
+      expect(text.contains('akfinihim') || text.contains('fineehim'), isTrue);
+      expect(text.contains('takilni'), isTrue);
+      expect(text.contains('musibati'), isTrue);
+      expect(text.contains('istikhara'), isTrue);
+      expect(text.contains('la sahla'), isTrue);
+      expect(text.contains('afuwwun'), isTrue);
+    });
+
+    test('v6.1 audited datasets: 211 stories, 114 Surah intros, 12 calc methods & real Surah names', () async {
+      final repo = ContentRepository.instance;
+      expect(CalculationProfile.profiles.length, 12);
+      expect(CalculationProfile.byId('dubai').fajrAngle, 18.2);
+      expect(CalculationProfile.byId('singapore').fajrAngle, 20.0);
+      expect(CalculationProfile.byId('turkey').fajrAngle, 18.0);
+      expect(CalculationProfile.byId('qatar').ishaFixedMinutes, 90);
+
+      final lib = await repo.getStoryLibrary();
+      expect((lib['stories'] as List).length, 211);
+      expect((lib['deep'] as Map).length, 211);
+      expect((lib['shelves'] as List).length, 9);
+
+      final intros = await repo.getSurahIntros();
+      expect(intros.length, 114);
+      expect(intros['1']!.isNotEmpty, isTrue);
+
+      expect(await repo.getSurahName(1), contains('Faatiha'));
+      expect(await repo.getSurahName(2), contains('Baqara'));
+      expect(await repo.getSurahName(114), contains('Naas'));
     });
   });
 }

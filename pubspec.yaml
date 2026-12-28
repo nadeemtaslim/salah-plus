@@ -1,7 +1,7 @@
 name: salah_plus
 description: "SALAH PLUS by Haji Nadeem Taslim — One App for Every Muslim."
 publish_to: 'none'
-version: 5.0.0+5
+version: 6.1.0+7
 
 environment:
   sdk: ^3.14.0

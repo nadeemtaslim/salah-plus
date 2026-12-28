@@ -146,7 +146,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Namaz, Ramadan & Quran'),
+          title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Namaz, Ramadan & Quran')),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Namaz'),

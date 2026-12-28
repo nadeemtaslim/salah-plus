@@ -21,7 +21,7 @@ class AppearanceSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance & Accessibility')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Appearance & Accessibility'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -68,7 +68,7 @@ class LanguageSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Languages & Reading Options')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Languages & Reading Options'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -159,7 +159,7 @@ class _BookmarksNotesScreenState extends State<BookmarksNotesScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Bookmarks & Private Notes'),
+          title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Bookmarks & Private Notes')),
           bottom: const TabBar(tabs: [Tab(text: 'Bookmarks'), Tab(text: 'Notes')]),
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -262,7 +262,7 @@ class PrivacyBackupScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Privacy, Backup & Data')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Privacy, Backup & Data'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -327,7 +327,7 @@ class WidgetsSettingsScreen extends ConsumerWidget {
     final rows = ref.watch(todayResolvedProvider);
     final hijri = PrayerCalculator.toHijri(DateTime.now(), offsetDays: s.hijriOffsetDays);
     return Scaffold(
-      appBar: AppBar(title: const Text('Android Home Screen Widgets')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Android Home Screen Widgets'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -369,7 +369,7 @@ class SourcesLicensesScreen extends StatelessWidget {
       ('Haramain Live Links', 'External official links only — zero unauthorized restreaming.'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Sources & Licenses Register')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Sources & Licenses Register'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: items
@@ -395,7 +395,7 @@ class AboutScreen extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final audioState = ref.watch(audioControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('About & Credits')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('About & Credits'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -415,22 +415,24 @@ class AboutScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 5.0.0+5\n'
+                'Version: 6.1.0+7\n'
                 'Package: com.salahplus.app\n'
                 'Creator & Maintainer: Haji Nadeem Taslim\n'
                 'Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
-                'Highlights in v5.0.0:\n'
-                '• Full-Screen Animated Islamic Splash\n'
-                '• Edge-to-Edge Aligned Color-Coded Rakat Chart\n'
-                '• Visual Step-by-Step Muezzin, Iqamah & Imam Guide\n'
-                '• 4 Complete Courses (20 Full Lessons + Certificate)\n'
-                '• Expanded Dua Library (Hasbunallahu, Karb, Istighfar & more)\n'
-                '• Toggleable Quran Audio Bar + Per-Verse Play Button\n'
-                '• Islamic Calendar History & 12-Month Significance\n'
-                '• Adhan Visual Screen ON/OFF Toggle\n'
-                '• One-Tap In-App APK Auto-Download & Installer\n'
-                '• Full-Text Share with App Attribution Everywhere',
-                style: const TextStyle(height: 1.6),
+                'Highlights in v6.1.0:\n'
+                '• 211 Sourced Islamic Stories + 211 Deep Readings (9 Shelves, MIT)\n'
+                '• 114 Real Surah Names & Introductions Across App\n'
+                '• Daily Hadith "Read Full Hadith" Deep-Link Button\n'
+                '• Daily Verse: Aligned Arabic, Audio, Bookmark, Share & Read Tafsir\n'
+                '• 12 Prayer Calculation Methods (Incl. Dubai, Qatar, Kuwait, MUIS, Turkey)\n'
+                '• Notification Controls: Stop Adhan, Mute & Remind +10m\n'
+                '• Always-Visible Kindle Book Mode (Obsidian / Sepia / Ivory + Aa)\n'
+                '• 311-Dua Category Hub with Live Counts & Full Hisnul Muslim\n'
+                '• 99 Names Human Recitation Stream + Offline Card Pronunciation\n'
+                '• 6-Course, 28-Lesson Academy & 5-Tier Wazifa Module\n'
+                '• Live Search in Settings/Tools & Daily Verse/Hadith/Dua Toggles\n'
+                '• Open-Source Credits: SamaOmmy/IQRA (MIT), batoulapps/adhan-kotlin (MIT)',
+                style: const TextStyle(height: 1.55),
               ),
             ),
           ),

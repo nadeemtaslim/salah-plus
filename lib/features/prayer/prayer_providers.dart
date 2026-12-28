@@ -183,7 +183,7 @@ Future<void> syncAlarmsAndWidgets({
     });
   }
 
-  // Schedule 7-day rolling Daily Motivational Hadith notification!
+  // Schedule 7-day rolling Daily Motivational Hadith notification (IDs 2001..2007)
   if (settings.dailyHadithEnabled) {
     try {
       final nawawi = await ContentRepository.instance.getHadiths('nawawi');
@@ -197,6 +197,53 @@ Future<void> syncAlarmsAndWidgets({
             'id': 2001 + dayOffset,
             'triggerAtMs': targetDay.millisecondsSinceEpoch,
             'title': 'Hadith of the Day • Nawawi #${h.num}',
+            'body': snippet.length > 180 ? '${snippet.substring(0, 180)}…' : snippet,
+            'channel': 'waqt_channel',
+            'vibrate': false,
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Schedule 7-day rolling Daily Quran Verse notification (IDs 2101..2107)
+  if (settings.dailyVerseEnabled) {
+    try {
+      final duas = await ContentRepository.instance.getQuranicDuas();
+      final qVerses = duas.where((d) => d.type.toLowerCase().contains('quran')).toList();
+      if (qVerses.isNotEmpty) {
+        for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+          final targetDay = DateTime(now.year, now.month, now.day + dayOffset, settings.dailyVerseHour, 0);
+          if (!targetDay.isAfter(now)) continue;
+          final v = qVerses[(now.day + dayOffset) % qVerses.length];
+          final snippet = v.translationFor(settings.quranTranslationLang).replaceAll('\n', ' ');
+          alarms.add({
+            'id': 2101 + dayOffset,
+            'triggerAtMs': targetDay.millisecondsSinceEpoch,
+            'title': 'Quran Verse of the Day • ${v.source}',
+            'body': snippet.length > 180 ? '${snippet.substring(0, 180)}…' : snippet,
+            'channel': 'waqt_channel',
+            'vibrate': false,
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Schedule 7-day rolling Daily Dua notification (IDs 2201..2207)
+  if (settings.dailyDuaEnabled) {
+    try {
+      final duas = await ContentRepository.instance.getQuranicDuas();
+      if (duas.isNotEmpty) {
+        for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+          final targetDay = DateTime(now.year, now.month, now.day + dayOffset, settings.dailyDuaHour, 0);
+          if (!targetDay.isAfter(now)) continue;
+          final d = duas[(now.day + dayOffset + 5) % duas.length];
+          final snippet = d.translationFor(settings.duaTranslationLang).replaceAll('\n', ' ');
+          alarms.add({
+            'id': 2201 + dayOffset,
+            'triggerAtMs': targetDay.millisecondsSinceEpoch,
+            'title': 'Dua of the Day • ${d.title}',
             'body': snippet.length > 180 ? '${snippet.substring(0, 180)}…' : snippet,
             'channel': 'waqt_channel',
             'vibrate': false,

@@ -129,7 +129,7 @@ class _ManualTimetableScreenState extends ConsumerState<ManualTimetableScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Manual Masjid Timetable')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Manual Masjid Timetable'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

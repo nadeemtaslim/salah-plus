@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/content_repository.dart';
+import '../../../core/services/local_db.dart';
 import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
-/// Full Categorized Islamic History (Wakiya) Encyclopedia — 6 Eras, 30 Authentic Accounts.
+/// Complete 211-Story & Deep-Reading Islamic History Encyclopedia across 9 Shelves
+/// (MIT-licensed dataset sourced from SamaOmmy/IQRA, commit 4cc11f4, with attribution).
 /// Zero visual depictions of Prophets.
 class WakiyaHistoryScreen extends StatefulWidget {
   const WakiyaHistoryScreen({super.key});
@@ -13,122 +16,380 @@ class WakiyaHistoryScreen extends StatefulWidget {
 }
 
 class _WakiyaHistoryScreenState extends State<WakiyaHistoryScreen> {
-  String _era = 'All';
+  String _shelf = 'all';
+  String _query = '';
+  int _visibleCount = 40;
 
-  static const _eras = ['All', 'Prophets', 'Seerah', 'Caliphs', 'Sahabah', 'Scholars & Golden Age'];
+  void _openStoryDetail(
+    BuildContext context,
+    Map<String, dynamic> story,
+    Map<String, dynamic>? deep,
+    String shelfTitle,
+  ) {
+    final title = (story['title'] ?? '').toString();
+    final ar = (story['ar'] ?? '').toString();
+    final paragraphs = ((story['p'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final lesson = (story['l'] ?? '').toString();
+    final verseRef = (story['v'] ?? '').toString();
+    final src = (story['src'] ?? '').toString();
+    final facts = ((deep?['facts'] as List?) ?? const []);
+    final sections = ((deep?['s'] as List?) ?? const []);
 
-  static const _stories = [
-    // PROPHETS
-    ('Prophets', 'Prophet Adam (AS) & Repentance', 'Quran 7:23', 'When Adam (AS) and Hawwa slipped, they immediately turned back with sincere humility: "Rabbana zalamna anfusana..." Teaching humanity that mercy always follows sincere Tawbah.'),
-    ('Prophets', 'Prophet Nuh (AS) & the Ark', 'Quran 11:36–48', 'For 950 years Nuh (AS) called his people to Tawhid with tireless patience. Allah commanded him to build the Ark, preserving faith through the great flood.'),
-    ('Prophets', 'Prophet Ibrahim (AS) & the Fire', 'Quran 21:68–70', 'Thrown into a blazing fire for refusing idol worship, Ibrahim (AS) trusted Allah completely. Allah commanded the fire: "Be coolness and safety upon Ibrahim."'),
-    ('Prophets', 'Ibrahim & Ismail (AS): Building the Kaaba', 'Quran 2:127', 'Father and son raised the Sacred Foundations of the Kaaba together, praying humbly: "Rabbana taqabbal minna..." — our Lord, accept this service from us.'),
-    ('Prophets', 'Prophet Yusuf (AS) & Forgiveness', 'Quran 12:92', 'After betrayal, slavery, and prison, Yusuf (AS) rose to lead Egypt and forgave the very brothers who threw him into a well: "No blame will there be upon you today."'),
-    ('Prophets', 'Prophet Ayyub (AS) & Patience', 'Quran 21:83–84', 'Losing health, wealth, and family, Ayyub (AS) never complained bitterly — he turned gently to Allah, who restored his health and doubled his blessings.'),
-    ('Prophets', 'Prophet Musa (AS) & Parting the Sea', 'Quran 26:61–67', 'Cornered between Pharaoh\'s army and the Red Sea, Musa (AS) declared: "Indeed, with me is my Lord; He will guide me." The sea parted into dry paths of deliverance.'),
-    ('Prophets', 'Prophet Yunus (AS) in the Whale', 'Quran 21:87–88', 'From darkness beneath the ocean inside the whale, Yunus (AS) prayed "La ilaha illa Anta, Subhanaka inni kuntu minaz-zalimin" and Allah answered him immediately.'),
-    ('Prophets', 'Prophet Dawood (AS) & Gratitude', 'Quran 34:10–13', 'Blessed with kingship, wisdom, and a melodic voice in praising Allah, Dawood (AS) taught leaders to fast alternate days and work with their own hands.'),
-    ('Prophets', 'Prophet Sulayman (AS) & Humility', 'Quran 27:19', 'Overhearing an ant warn its colony while commanding a vast kingdom, Sulayman (AS) smiled and thanked Allah — refusing pride even with unmatched power.'),
-    ('Prophets', 'Prophet Isa (AS) & Mercy', 'Quran 19:30–33', 'Born miraculously to Maryam (AS), Isa (AS) healed the sick by Allah\'s permission and called people to worship the One God with compassion and humility.'),
-    // SEERAH
-    ('Seerah', 'Year of the Elephant (Am al-Fil)', 'Surah Al-Fil 105', 'When Abraha marched with elephants against the Kaaba in the year Prophet Muhammad ﷺ was born, Allah protected His House with flocks of birds carrying stones.'),
-    ('Seerah', 'First Revelation in Cave Hira', 'Quran 96:1–5', 'At age 40, Angel Jibril brought the first command: "Iqra!" (Read in the name of your Lord) — marking the dawn of the final guidance for humanity.'),
-    ('Seerah', 'Journey to Ta\'if & Mercy', 'Sahih al-Bukhari 3231', 'Rejected and stoned until bleeding in Ta\'if, the Prophet ﷺ refused the angel\'s offer to crush the city, praying instead that their descendants would worship Allah.'),
-    ('Seerah', 'Isra wal-Mi\'raj & Gift of Salah', 'Quran 17:1', 'In one blessed night journey to Masjid Al-Aqsa and beyond the heavens, the five daily prayers were gifted directly to the Ummah.'),
-    ('Seerah', 'Hijrah & Cave of Thawr', 'Quran 9:40', 'As pursuers stood outside Cave Thawr, Prophet Muhammad ﷺ reassured Abu Bakr (RA): "Do not grieve; indeed Allah is with us."'),
-    ('Seerah', 'Battle of Badr (17 Ramadan, 2 AH)', 'Quran 3:123', 'Outnumbered more than three to one, 313 believers stood firm with sincere dua and Allah granted a decisive victory for truth.'),
-    ('Seerah', 'Battle of Uhud & Discipline', 'Quran 3:152', 'A lasting lesson in obeying leadership and guarding against worldly distraction — yet believers rose back with renewed faith and unity.'),
-    ('Seerah', 'Treaty of Hudaybiyyah (6 AH)', 'Surah Al-Fath 48:1', 'What looked like a difficult compromise became a "clear victory" — peace allowed Islam to spread freely across Arabia within two years.'),
-    ('Seerah', 'Conquest of Makkah (8 AH)', 'Seerah', 'Returning triumphant to the city that persecuted Muslims for 13 years, Prophet Muhammad ﷺ entered humbly and forgave his enemies: "Go, you are free."'),
-    ('Seerah', 'Farewell Sermon (Hajjatul Wada)', '10 AH', 'In his final address at Arafah, the Prophet ﷺ abolished racism and class superiority: "An Arab has no superiority over a non-Arab except by piety."'),
-    // CALIPHS
-    ('Caliphs', 'Abu Bakr as-Siddiq (RA)', '1st Caliph', 'Known for unwavering truth, generosity in charity, and preserving the unity of the Ummah and compiling the Quran after the Prophet ﷺ passed away.'),
-    ('Caliphs', 'Umar ibn al-Khattab (RA) & Justice', '2nd Caliph', 'Carried sacks of flour on his own shoulders at night to feed a hungry family, fearing accountability before Allah for even one neglected citizen.'),
-    ('Caliphs', 'Uthman ibn Affan (RA) & Generosity', '3rd Caliph', 'Bought the Well of Rumah for free public water, funded hardship campaigns, and unified the standard Mushaf copy of the Holy Quran.'),
-    ('Caliphs', 'Ali ibn Abi Talib (RA) & Wisdom', '4th Caliph', 'Renowned for courage, deep Quranic knowledge, humility in leadership, and memorable counsel on mercy, patience, and self-accountability.'),
-    // SAHABAH & WOMEN
-    ('Sahabah', 'Khadijah bint Khuwaylid (RA)', 'Mother of Believers', 'First person to embrace Islam, she comforted Prophet Muhammad ﷺ after the first revelation with unmatched loyalty, courage, and generosity.'),
-    ('Sahabah', 'Bilal ibn Rabah (RA) — First Muezzin', 'Sahih al-Bukhari', 'Enduring scorching desert stones crying "Ahad! Ahad!" (One! One!), the freed Ethiopian slave became Islam\'s very first caller to prayer atop the Kaaba.'),
-    ('Sahabah', 'Aisha bint Abi Bakr (RA) — Scholar', 'Mother of Believers', 'Transmitted over 2,200 authentic Hadiths, teaching men and women fiqh, medicine, poetry, and Quranic explanation for decades.'),
-    // SCHOLARS & GOLDEN AGE
-    ('Scholars & Golden Age', 'Imam Abu Hanifa & Imam Bukhari', 'Classical Heritage', 'Imam Abu Hanifa systematized compassionate Islamic jurisprudence (Fiqh), while Imam Bukhari traveled thousands of miles over 16 years verifying Sahih al-Bukhari.'),
-    ('Scholars & Golden Age', 'Salahuddin Ayyubi & Jerusalem', '583 AH / 1187 CE', 'Upon liberating Jerusalem, Salahuddin protected civilians, freed poor captives with his own funds, and safeguarded places of worship — inspiring generations with chivalry.'),
-    ('Scholars & Golden Age', 'Golden Age of Science (House of Wisdom)', 'Baghdad / Cordoba', 'Muslim scholars like Al-Khwarizmi (algebra/algorithms), Ibn al-Haytham (optics), and Ibn Sina (medicine) advanced human knowledge as an act of grateful reflection.'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final items = _era == 'All' ? _stories : _stories.where((s) => s.$1 == _era).toList();
-    return Scaffold(
-      appBar: AppBar(title: Text('Islamic History (${_stories.length} Stories)')),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              children: _eras.map((e) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(e, style: const TextStyle(fontSize: 11.5)),
-                      selected: _era == e,
-                      onSelected: (_) => setState(() => _era = e),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.90,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 10, 14),
+              decoration: const BoxDecoration(
+                color: SalahColors.deepEmerald,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shelfTitle.toUpperCase(),
+                          style: const TextStyle(color: SalahColors.champagneGold, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          title,
+                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                        ),
+                        if (src.isNotEmpty)
+                          Text(src, style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5)),
+                      ],
                     ),
-                  )).toList(),
+                  ),
+                  IconButton(
+                    tooltip: 'Bookmark Story',
+                    color: SalahColors.softGold,
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    onPressed: () async {
+                      await LocalDb.instance.upsert('bookmarks', {
+                        'id': 'story_${story['id']}',
+                        'kind': 'story',
+                        'ref_id': src.isNotEmpty ? src : shelfTitle,
+                        'title': title,
+                        'snippet': paragraphs.isNotEmpty ? paragraphs.first : lesson,
+                        'created_at': DateTime.now().millisecondsSinceEpoch,
+                      });
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Bookmarked "$title"')));
+                      }
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'Share Story',
+                    color: SalahColors.champagneGold,
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: () => ShareHelper.shareText(
+                      title: title,
+                      arabic: ar.isNotEmpty ? ar : null,
+                      body: '${paragraphs.join('\n\n')}${lesson.isNotEmpty ? '\n\nLesson: $lesson' : ''}',
+                      source: '$shelfTitle • $src',
+                    ),
+                  ),
+                  IconButton(color: Colors.white, icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
-              itemCount: items.length,
-              itemBuilder: (ctx, i) {
-                final s = items[i];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(15),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(18),
+                children: [
+                  if (ar.isNotEmpty) ...[
+                    Center(
+                      child: ArabicText(ar, size: 28, color: SalahColors.champagneGold, textAlign: TextAlign.center),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (facts.isNotEmpty) ...[
+                    Card(
+                      color: SalahColors.champagneGold.withValues(alpha: 0.10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('QUICK FACTS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: SalahColors.champagneGold, letterSpacing: 1.1)),
+                            const SizedBox(height: 6),
+                            ...facts.map((f) {
+                              if (f is List && f.length >= 2) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: RichText(
+                                    text: TextSpan(
+                                      style: DefaultTextStyle.of(ctx).style.copyWith(fontSize: 13.5),
+                                      children: [
+                                        TextSpan(text: '${f[0]}: ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                        TextSpan(text: f[1].toString()),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  ...paragraphs.map((p) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(p, style: const TextStyle(fontSize: 15, height: 1.65)),
+                      )),
+                  if (sections.isNotEmpty) ...[
+                    const Divider(height: 28),
+                    const Text('IN-DEPTH READING', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: SalahColors.champagneGold, letterSpacing: 1.3)),
+                    const SizedBox(height: 10),
+                    ...sections.map((sec) {
+                      final sm = (sec as Map).cast<String, dynamic>();
+                      final h = (sm['h'] ?? '').toString();
+                      final bodyList = ((sm['t'] as List?) ?? const []).map((e) => e.toString()).toList();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (h.isNotEmpty)
+                              Text(h, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.35)),
+                            const SizedBox(height: 6),
+                            ...bodyList.map((bp) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Text(bp, style: const TextStyle(fontSize: 14.5, height: 1.65)),
+                                )),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                  if (lesson.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: SalahColors.royalEmerald.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.4)),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.history_edu_outlined, color: SalahColors.champagneGold, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(s.$2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                              IconButton(
-                                tooltip: 'Share Story',
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.share_outlined, size: 18, color: SalahColors.champagneGold),
-                                onPressed: () => ShareHelper.shareText(
-                                  title: s.$2,
-                                  body: s.$4,
-                                  source: '${s.$1} • ${s.$3}',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              SourceBadge(label: s.$1),
-                              const SizedBox(width: 6),
-                              Text(s.$3, style: Theme.of(context).textTheme.bodySmall),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(s.$4, style: const TextStyle(fontSize: 13.8, height: 1.55)),
+                          const Text('KEY LESSON', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: SalahColors.champagneGold, letterSpacing: 1.1)),
+                          const SizedBox(height: 4),
+                          Text(lesson, style: const TextStyle(fontSize: 14, height: 1.55, fontWeight: FontWeight.w600)),
+                          if (verseRef.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text('Reference: $verseRef', style: Theme.of(ctx).textTheme.bodySmall),
+                          ],
                         ],
                       ),
                     ),
-                  ),
-                );
-              },
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ContentRepository.instance.getStoryLibrary(),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Islamic Stories')),
+            body: Center(child: Text('Error loading stories: ${snap.error}')),
+          );
+        }
+        if (!snap.hasData) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Islamic Stories')),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        final lib = snap.data!;
+        final shelves = ((lib['shelves'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final stories = ((lib['stories'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final deepMap = ((lib['deep'] as Map?) ?? const {}).cast<String, dynamic>();
+        final shelfTitleMap = {for (final s in shelves) s['id'].toString(): s['title'].toString()};
+
+        final filtered = stories.where((st) {
+          final shelfOk = _shelf == 'all' || st['shelf'].toString() == _shelf;
+          if (!shelfOk) return false;
+          if (_query.isEmpty) return true;
+          final hay = '${st['title']} ${st['src']} ${st['l']} ${(st['p'] as List?)?.join(' ') ?? ''}'.toLowerCase();
+          return hay.contains(_query) || st['ar'].toString().contains(_query);
+        }).toList();
+
+        final shown = filtered.take(_visibleCount).toList();
+
+        return Scaffold(
+          appBar: AppBar(
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Islamic History (${stories.length} Stories)'),
             ),
           ),
-        ],
-      ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                child: TextField(
+                  onChanged: (v) => setState(() {
+                    _query = v.trim().toLowerCase();
+                    _visibleCount = 40;
+                  }),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Search ${stories.length} stories (Prophets, Seerah, Sahabah)...',
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text('All (${stories.length})', style: const TextStyle(fontSize: 11.5)),
+                        selected: _shelf == 'all',
+                        onSelected: (_) => setState(() {
+                          _shelf = 'all';
+                          _visibleCount = 40;
+                        }),
+                      ),
+                    ),
+                    ...shelves.map((sh) {
+                      final id = sh['id'].toString();
+                      final count = stories.where((st) => st['shelf'].toString() == id).length;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text('${sh['title']} ($count)', style: const TextStyle(fontSize: 11.5)),
+                          selected: _shelf == id,
+                          onSelected: (_) => setState(() {
+                            _shelf = id;
+                            _visibleCount = 40;
+                          }),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 28),
+                  itemCount: shown.length + (shown.length < filtered.length ? 2 : 1),
+                  itemBuilder: (ctx, i) {
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          'Showing ${shown.length} of ${filtered.length} sourced accounts • Source: SamaOmmy/IQRA (MIT)',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    }
+                    if (i == shown.length + 1) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: ElevatedButton(
+                          onPressed: () => setState(() => _visibleCount += 40),
+                          child: Text('Load More (${filtered.length - shown.length} remaining)'),
+                        ),
+                      );
+                    }
+                    final st = shown[i - 1];
+                    final sid = st['id'].toString();
+                    final shelfTitle = shelfTitleMap[st['shelf'].toString()] ?? 'History';
+                    final paras = ((st['p'] as List?) ?? const []);
+                    final snippet = paras.isNotEmpty ? paras.first.toString() : '';
+                    final deep = deepMap[sid] is Map ? (deepMap[sid] as Map).cast<String, dynamic>() : null;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _openStoryDetail(context, st, deep, shelfTitle),
+                          child: Padding(
+                            padding: const EdgeInsets.all(15),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.history_edu_outlined, color: SalahColors.champagneGold, size: 20),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        st['title'].toString(),
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                                      ),
+                                    ),
+                                    if ((st['ar'] ?? '').toString().isNotEmpty)
+                                      ArabicText(st['ar'].toString(), size: 17, color: SalahColors.champagneGold),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    SourceBadge(label: shelfTitle),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        (st['src'] ?? '').toString(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(snippet, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Text(
+                                      deep != null ? 'Read Full Story & Quick Facts →' : 'Read Story →',
+                                      style: const TextStyle(color: SalahColors.champagneGold, fontSize: 12, fontWeight: FontWeight.w800),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

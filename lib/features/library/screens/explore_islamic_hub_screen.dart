@@ -4,8 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
 
-/// Free Islamic Explore Hub (inspired by Qalbox Academy/Series/Lifestyle/Shorts screenshots —
-/// ZERO paywalls, ZERO ads, using authentic built-in modules & official external links!).
+/// Islamic Explore Hub bringing together built-in Academy, Surah Stories,
+/// History, Ask Salah Plus, 15 verified reciters, and curated official links.
 class ExploreIslamicHubScreen extends StatelessWidget {
   const ExploreIslamicHubScreen({super.key});
 
@@ -84,7 +84,7 @@ class ExploreIslamicHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Explore Islamic Hub')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Explore Islamic Hub'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -149,7 +149,7 @@ class ExploreIslamicHubScreen extends StatelessWidget {
               )),
           const SizedBox(height: 10),
           Text(
-            'Note on Licensing: Salah Plus does not pirate or restream copyrighted subscription videos (e.g., Qalbox exclusives or copyrighted commercial translations like The Clear Quran®). External items open official public sources.',
+            'External links open official public channels in your browser or YouTube app so Salah Plus stays lightweight and respects content ownership.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

@@ -49,7 +49,7 @@ class _DownloadManagerScreenState extends State<DownloadManagerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Offline Download Manager')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Offline Download Manager'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: _packs.map((p) {

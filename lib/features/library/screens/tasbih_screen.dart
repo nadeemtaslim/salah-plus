@@ -108,7 +108,7 @@ class _TasbihScreenState extends State<TasbihScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Animated Digital Tasbih'),
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Animated Digital Tasbih')),
         actions: [
           IconButton(
             tooltip: 'Toggle Haptics',

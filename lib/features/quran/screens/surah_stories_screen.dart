@@ -118,7 +118,7 @@ class _SurahStoriesScreenState extends State<SurahStoriesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Quranic Surahs & Stories')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Quranic Surahs & Stories'))),
       body: FutureBuilder<List<SurahMeta>>(
         future: ContentRepository.instance.getSurahs(),
         builder: (context, snap) {

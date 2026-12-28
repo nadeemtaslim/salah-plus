@@ -150,6 +150,7 @@ class SourceBadge extends StatelessWidget {
 class ArabicText extends StatelessWidget {
   final String text;
   final double size;
+  final double height;
   final TextAlign textAlign;
   final Color? color;
   final bool bold;
@@ -158,6 +159,7 @@ class ArabicText extends StatelessWidget {
     this.text, {
     super.key,
     this.size = 24,
+    this.height = 1.95,
     this.textAlign = TextAlign.right,
     this.color,
     this.bold = false,
@@ -173,7 +175,7 @@ class ArabicText extends StatelessWidget {
         style: TextStyle(
           fontFamily: 'Amiri',
           fontSize: size,
-          height: 1.95,
+          height: height,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
           color: color ?? Theme.of(context).colorScheme.onSurface,
         ),

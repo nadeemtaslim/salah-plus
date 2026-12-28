@@ -30,6 +30,10 @@ class AppSettings {
   final String? customAdhanName;
   final bool dailyHadithEnabled;
   final int dailyHadithHour;
+  final bool dailyVerseEnabled;
+  final int dailyVerseHour;
+  final bool dailyDuaEnabled;
+  final int dailyDuaHour;
   final int walkMinutesToMasjid;
   final int prepMinutesToMasjid;
   final Map<String, int> prayerMinuteAdjustments;
@@ -71,6 +75,10 @@ class AppSettings {
     this.customAdhanName,
     this.dailyHadithEnabled = true,
     this.dailyHadithHour = 8,
+    this.dailyVerseEnabled = true,
+    this.dailyVerseHour = 7,
+    this.dailyDuaEnabled = true,
+    this.dailyDuaHour = 19,
     this.walkMinutesToMasjid = 10,
     this.prepMinutesToMasjid = 5,
     this.prayerMinuteAdjustments = const {
@@ -128,6 +136,10 @@ class AppSettings {
     String? customAdhanName,
     bool? dailyHadithEnabled,
     int? dailyHadithHour,
+    bool? dailyVerseEnabled,
+    int? dailyVerseHour,
+    bool? dailyDuaEnabled,
+    int? dailyDuaHour,
     int? walkMinutesToMasjid,
     int? prepMinutesToMasjid,
     Map<String, int>? prayerMinuteAdjustments,
@@ -172,6 +184,10 @@ class AppSettings {
       customAdhanName: customAdhanName ?? this.customAdhanName,
       dailyHadithEnabled: dailyHadithEnabled ?? this.dailyHadithEnabled,
       dailyHadithHour: dailyHadithHour ?? this.dailyHadithHour,
+      dailyVerseEnabled: dailyVerseEnabled ?? this.dailyVerseEnabled,
+      dailyVerseHour: dailyVerseHour ?? this.dailyVerseHour,
+      dailyDuaEnabled: dailyDuaEnabled ?? this.dailyDuaEnabled,
+      dailyDuaHour: dailyDuaHour ?? this.dailyDuaHour,
       walkMinutesToMasjid: walkMinutesToMasjid ?? this.walkMinutesToMasjid,
       prepMinutesToMasjid: prepMinutesToMasjid ?? this.prepMinutesToMasjid,
       prayerMinuteAdjustments:
@@ -233,6 +249,10 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       customAdhanName: sp.getString('custom_adhan_name'),
       dailyHadithEnabled: sp.getBool('daily_hadith_enabled') ?? true,
       dailyHadithHour: sp.getInt('daily_hadith_hour') ?? 8,
+      dailyVerseEnabled: sp.getBool('daily_verse_enabled') ?? true,
+      dailyVerseHour: sp.getInt('daily_verse_hour') ?? 7,
+      dailyDuaEnabled: sp.getBool('daily_dua_enabled') ?? true,
+      dailyDuaHour: sp.getInt('daily_dua_hour') ?? 19,
       walkMinutesToMasjid: sp.getInt('walk_min') ?? 10,
       prepMinutesToMasjid: sp.getInt('prep_min') ?? 5,
       prayerMinuteAdjustments: adj,
@@ -283,6 +303,10 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     }
     await sp.setBool('daily_hadith_enabled', next.dailyHadithEnabled);
     await sp.setInt('daily_hadith_hour', next.dailyHadithHour);
+    await sp.setBool('daily_verse_enabled', next.dailyVerseEnabled);
+    await sp.setInt('daily_verse_hour', next.dailyVerseHour);
+    await sp.setBool('daily_dua_enabled', next.dailyDuaEnabled);
+    await sp.setInt('daily_dua_hour', next.dailyDuaHour);
     await sp.setInt('walk_min', next.walkMinutesToMasjid);
     await sp.setInt('prep_min', next.prepMinutesToMasjid);
     await sp.setString('theme_preset', next.themePreset.key);

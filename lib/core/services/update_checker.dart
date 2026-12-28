@@ -26,7 +26,7 @@ class UpdateInfo {
 /// Checks Haji Nadeem Taslim's main GitHub repository for update notifications
 /// and resolves the direct `.apk` URL for one-tap in-app download & install!
 class AppUpdateService {
-  static const String currentVersion = '5.0.0';
+  static const String currentVersion = '6.1.0';
 
   static int _compareSemver(String a, String b) {
     final pa = a.replaceFirst(RegExp(r'^[vV]'), '').split('.').map((e) => int.tryParse(e) ?? 0).toList();

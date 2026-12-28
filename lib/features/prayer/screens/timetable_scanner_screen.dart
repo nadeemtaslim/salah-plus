@@ -73,7 +73,7 @@ class _TimetableScannerScreenState extends ConsumerState<TimetableScannerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Timetable Scanner & Validator')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Timetable Scanner & Validator'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

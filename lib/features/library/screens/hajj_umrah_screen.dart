@@ -36,7 +36,7 @@ class _HajjUmrahScreenState extends State<HajjUmrahScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hajj & Umrah Companion')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Hajj & Umrah Companion'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

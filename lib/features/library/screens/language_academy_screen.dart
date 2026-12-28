@@ -241,6 +241,80 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
         ),
       ],
     ),
+    _CourseData(
+      id: 'seerah_prophet',
+      title: 'Seerah of Prophet Muhammad ﷺ',
+      level: 'Inspiring History • 4 Full Lessons',
+      about: 'Walk through the blessed life of the Final Messenger ﷺ from Makkah to Madinah — his honesty, patience, leadership, brotherhood, and universal mercy.',
+      resources: ['Key Dates Timeline', 'Lessons from the Farewell Sermon', 'Related Quranic References'],
+      modules: [
+        _LessonData(
+          id: 's1',
+          title: 'Lesson 1: Birth & Honesty in Makkah',
+          summary: 'Al-Sadiq and Al-Amin before Prophethood.',
+          arabic: 'ٱلصَّادِقُ ٱلْأَمِينُ',
+          content: 'Born in the Year of the Elephant (570 CE) in Makkah, Muhammad ﷺ grew up an orphan under the care of his grandfather Abdul Muttalib and uncle Abu Talib. Known across Makkah as As-Sadiq (The Truthful) and Al-Amin (The Trustworthy), even those who later opposed his message entrusted him with their valuables.',
+        ),
+        _LessonData(
+          id: 's2',
+          title: 'Lesson 2: First Revelation & Patience',
+          summary: 'Cave of Hira, Surah Al-Alaq & steadfastness.',
+          arabic: 'ٱقْرَأْ بِٱسْمِ رَبِّكَ ٱلَّذِي خَلَقَ',
+          content: 'At age 40 in the Cave of Hira, Angel Jibril brought the first words of the Quran: "Read in the name of your Lord who created" (Quran 96:1). Over 13 difficult years in Makkah, the Prophet ﷺ taught pure monotheism, dignity for the weak, and unmatched patience despite boycott and persecution.',
+        ),
+        _LessonData(
+          id: 's3',
+          title: 'Lesson 3: The Hijrah & Madinah Brotherhood',
+          summary: 'Building a compassionate community.',
+          arabic: 'إِنَّمَا ٱلْمُؤْمِنُونَ إِخْوَةٌ',
+          content: 'The migration (Hijrah, 622 CE) marks Year 1 of the Islamic calendar. Upon arriving in Madinah, the Prophet ﷺ first built Masjid an-Nabawi, united the Muhajirun and Ansar in brotherhood, and drafted the Charter of Madinah establishing mutual justice and rights among diverse tribes.',
+        ),
+        _LessonData(
+          id: 's4',
+          title: 'Lesson 4: Mercy at Makkah & Farewell Sermon',
+          summary: 'Forgiveness, equality & timeless guidance.',
+          arabic: 'وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ',
+          content: 'Entering Makkah peacefully in 8 AH, the Prophet ﷺ forgave his former enemies: "No blame upon you today." In his Farewell Sermon (10 AH), he proclaimed equality for all humanity: no Arab has superiority over a non-Arab, nor a non-Arab over an Arab, except by piety and good character.',
+        ),
+      ],
+    ),
+    _CourseData(
+      id: 'fiqh_salah',
+      title: 'Fiqh of Salah & Purification',
+      level: 'Practical Worship • 4 Full Lessons',
+      about: 'Understand the practical rulings of Wudu, Ghusl, Tayammum, pillars and conditions of Salah, Sajdah Sahw (prostration of forgetfulness), Jummah, and travel prayer.',
+      resources: ['Hanafi & Shafi Comparison Notes', 'Sajdah Sahw Quick Chart', 'Qaza & Travel Prayer Guide'],
+      modules: [
+        _LessonData(
+          id: 'f1',
+          title: 'Lesson 1: Wudu, Ghusl & Tayammum Essentials',
+          summary: 'When each purification applies.',
+          arabic: 'إِنَّ ٱللَّٰهَ يُحِبُّ ٱلتَّوَّابِينَ وَيُحِبُّ ٱلْمُتَطَهِّرِينَ',
+          content: '• Wudu: Obligatory before Salah & touching the Mushaf. Fard acts (Quran 5:6): washing face, arms to elbows, wiping head, washing feet to ankles.\n• Ghusl: Full body purification rinsing mouth, nose, and entire body.\n• Tayammum: Dry purification using clean earth/dust when water is unavailable or harmful.',
+        ),
+        _LessonData(
+          id: 'f2',
+          title: 'Lesson 2: Conditions & Pillars (Fard) of Salah',
+          summary: 'Keys that validate every prayer.',
+          arabic: 'أَقِيمُوا ٱلصَّلَاةَ',
+          content: 'Before starting (Shurut): Purity of body, clothes & place; covering Awrah; prayer time begun; facing Qibla; sincere Niyyah.\nInside Salah (Arkan): Opening Takbir (Takbiratul Ihram), Standing (Qiyam), Reciting Al-Fatihah, Bowing (Ruku), Rising steadily, Two Prostrations (Sujood), Final Sitting (Qa\'dah) & Salam.',
+        ),
+        _LessonData(
+          id: 'f3',
+          title: 'Lesson 3: Sajdah Sahw (Forgetfulness Prostration)',
+          summary: 'How to gently correct an honest mistake.',
+          arabic: 'سَجْدَتَا ٱلسَّهْوِ',
+          content: 'If you accidentally miss a Wajib act (e.g., forgetting first Tashahhud) or add/hesitate on a Rak\'ah count, perform two extra prostrations (Sajdah Sahw) at the end of prayer (Hanafi: after 1 Salam to the right, 2 sajdahs, Tashahhud, Durood, Dua, Salam; Shafi/Maliki/Hanbali: right before Salam or after per specific error).',
+        ),
+        _LessonData(
+          id: 'f4',
+          title: 'Lesson 4: Jummah, Jamaat & Travel (Qasr)',
+          summary: 'Congregational blessings & traveler mercy.',
+          arabic: 'فَلَا جُنَاحَ عَلَيْكُمْ أَن تَقْصُرُوا مِنَ ٱلصَّلَاةِ',
+          content: '• Jamaat: Praying in congregation carries 27× greater reward (Sahih al-Bukhari 645).\n• Jummah: 2 Fard Rak\'ahs led after the Friday Khutbah, replacing Dhuhr.\n• Travel (Qasr): When traveling beyond ~78–88 km (approx. 48 miles), shorten 4-Rak\'ah Fard prayers (Dhuhr, Asr, Isha) to 2 Rak\'ahs as a mercy from Allah.',
+        ),
+      ],
+    ),
   ];
 
   static const _quiz = [
@@ -533,17 +607,27 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _quiz[_quizIdx % _quiz.length];
+    final totalLessons = _courses.fold<int>(0, (sum, c) => sum + c.modules.length);
+    final completedTotal = _courses.fold<int>(
+      0,
+      (sum, c) => sum + c.modules.where((m) => _completedLessons.contains('${c.id}_${m.id}')).length,
+    );
+    final overallPct = totalLessons == 0 ? 0.0 : completedTotal / totalLessons;
+
     return DefaultTabController(
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Learning Academy & Courses'),
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('Learning Academy'),
+          ),
           bottom: const TabBar(
-            isScrollable: true,
             tabs: [
-              Tab(text: 'Courses (4)'),
-              Tab(text: 'Arabic Letters'),
-              Tab(text: 'Urdu Letters'),
+              Tab(text: 'Courses'),
+              Tab(text: 'Arabic'),
+              Tab(text: 'Urdu'),
               Tab(text: 'Quiz'),
             ],
           ),
@@ -555,21 +639,54 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: const LinearGradient(colors: [SalahColors.deepEmerald, SalahColors.royalEmerald]),
+                    borderRadius: BorderRadius.circular(22),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF032D24), SalahColors.royalEmerald],
+                    ),
                     border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.5)),
                   ),
-                  child: const Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('SALAH PLUS LEARNING ACADEMY',
-                          style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
-                      SizedBox(height: 4),
-                      Text(
-                        '4 complete courses with 20 full illustrated lessons covering Quranic Arabic, Tajweed, Urdu Nastaliq & Pillars of Islam. Earn a certificate at 80%.',
+                      Row(
+                        children: [
+                          const Text('SALAH PLUS ACADEMY',
+                              style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: SalahColors.champagneGold.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '$completedTotal / $totalLessons Lessons',
+                              style: const TextStyle(color: SalahColors.softGold, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        '6 complete courses with 28 full lessons: Quranic Arabic, Tajweed, Urdu Nastaliq, Pillars & Iman, Seerah & Fiqh of Salah.',
                         style: TextStyle(color: Colors.white, fontSize: 13, height: 1.45),
+                      ),
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(
+                        value: overallPct,
+                        color: SalahColors.champagneGold,
+                        backgroundColor: Colors.white24,
+                        minHeight: 7,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Overall Mastery: ${(overallPct * 100).round()}% • Earn a certificate at 80% per course',
+                        style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),

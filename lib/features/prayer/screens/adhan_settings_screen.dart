@@ -216,38 +216,100 @@ class _AdhanSettingsScreenState extends ConsumerState<AdhanSettingsScreen> {
           ),
 
           const SizedBox(height: 16),
-          const SectionHeader(title: 'Daily Motivational Hadith Alert'),
+          const SectionHeader(title: 'Daily Spiritual Notifications'),
           const SizedBox(height: 8),
           Card(
             child: Column(
               children: [
                 SwitchListTile(
+                  value: s.dailyVerseEnabled,
+                  activeColor: SalahColors.champagneGold,
+                  title: const Text('Quran Verse of the Day', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Every day at ${s.dailyVerseHour}:00'),
+                  onChanged: (v) async {
+                    await ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyVerseEnabled: v));
+                    await syncAlarmsAndWidgets(rows: rows, settings: ref.read(settingsProvider), hijri: hijri);
+                  },
+                ),
+                if (s.dailyVerseEnabled)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        const Text('Verse Hour:'),
+                        Expanded(
+                          child: Slider(
+                            value: s.dailyVerseHour.toDouble(),
+                            min: 5,
+                            max: 22,
+                            divisions: 17,
+                            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyVerseHour: v.round())),
+                          ),
+                        ),
+                        Text('${s.dailyVerseHour}:00', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                const Divider(height: 1),
+                SwitchListTile(
                   value: s.dailyHadithEnabled,
-                  title: const Text('Hadith of the Day Notification', style: TextStyle(fontWeight: FontWeight.w700)),
+                  activeColor: SalahColors.champagneGold,
+                  title: const Text('Hadith of the Day', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('Every day at ${s.dailyHadithHour}:00'),
                   onChanged: (v) async {
                     await ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyHadithEnabled: v));
                     await syncAlarmsAndWidgets(rows: rows, settings: ref.read(settingsProvider), hijri: hijri);
                   },
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      const Text('Alert Hour:'),
-                      Expanded(
-                        child: Slider(
-                          value: s.dailyHadithHour.toDouble(),
-                          min: 5,
-                          max: 21,
-                          divisions: 16,
-                          onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyHadithHour: v.round())),
+                if (s.dailyHadithEnabled)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        const Text('Hadith Hour:'),
+                        Expanded(
+                          child: Slider(
+                            value: s.dailyHadithHour.toDouble(),
+                            min: 5,
+                            max: 22,
+                            divisions: 17,
+                            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyHadithHour: v.round())),
+                          ),
                         ),
-                      ),
-                      Text('${s.dailyHadithHour}:00', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ],
+                        Text('${s.dailyHadithHour}:00', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
                   ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  value: s.dailyDuaEnabled,
+                  activeColor: SalahColors.champagneGold,
+                  title: const Text('Dua of the Day', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Every day at ${s.dailyDuaHour}:00'),
+                  onChanged: (v) async {
+                    await ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyDuaEnabled: v));
+                    await syncAlarmsAndWidgets(rows: rows, settings: ref.read(settingsProvider), hijri: hijri);
+                  },
                 ),
+                if (s.dailyDuaEnabled)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        const Text('Dua Hour:'),
+                        Expanded(
+                          child: Slider(
+                            value: s.dailyDuaHour.toDouble(),
+                            min: 5,
+                            max: 22,
+                            divisions: 17,
+                            onChanged: (v) => ref.read(settingsProvider.notifier).update((c) => c.copyWith(dailyDuaHour: v.round())),
+                          ),
+                        ),
+                        Text('${s.dailyDuaHour}:00', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

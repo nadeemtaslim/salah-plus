@@ -18,7 +18,7 @@ class PrayerComparisonScreen extends ConsumerWidget {
     const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Compare Calc vs My Masjid')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Compare Calc vs My Masjid'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

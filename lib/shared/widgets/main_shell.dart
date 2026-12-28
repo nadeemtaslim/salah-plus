@@ -26,9 +26,9 @@ class MainShell extends ConsumerWidget {
     final destinations = [
       (Icons.home_outlined, Icons.home_rounded, l.tr('nav_home')),
       (Icons.menu_book_outlined, Icons.menu_book_rounded, l.tr('nav_quran')),
-      (Icons.mosque_outlined, Icons.mosque_rounded, l.tr('nav_salah')),
-      (Icons.auto_stories_outlined, Icons.auto_stories_rounded, l.tr('nav_library')),
-      (Icons.grid_view_outlined, Icons.grid_view_rounded, l.tr('nav_more')),
+      (Icons.mosque_outlined, Icons.mosque_rounded, 'Prayer'),
+      (Icons.school_outlined, Icons.school_rounded, 'Learn'),
+      (Icons.explore_outlined, Icons.explore_rounded, 'Explore'),
     ];
 
     Widget miniPlayer() {

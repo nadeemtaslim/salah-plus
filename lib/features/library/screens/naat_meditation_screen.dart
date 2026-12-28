@@ -98,7 +98,7 @@ class _NaatMeditationScreenState extends ConsumerState<NaatMeditationScreen> {
     final ctrl = ref.read(audioControllerProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Naat, 99 Names & Meditation')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Naat, 99 Names & Meditation'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

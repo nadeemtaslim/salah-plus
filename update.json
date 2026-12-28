@@ -1,8 +1,8 @@
 {
-  "version": "5.0.0",
-  "title": "SALAH PLUS v5.0.0",
-  "notes": "Full-screen animated Islamic splash, fixed white speed chips & global chip theme, toggleable Quran Continuous Audio Bar with dedicated per-verse play button, expanded Dua Library (Hasbunallahu, Hasbiyallahu, Sayyidul Istighfar, Ayatul Kursi, Dua al-Karb, Ya Hayyu Ya Qayyum & more) with swipeable card reader, 4 complete structured courses (20 full lessons + certificate), Islamic Calendar history of this day & 12-month significance, aligned edge-to-edge Rakat grid, visual step-by-step Muezzin/Iqamah/Imam guide with full post-Salah Imam Dua, Adhan visual screen ON/OFF toggle, automatic in-app APK download & installer, and full-text Share with SALAH PLUS app name everywhere.",
-  "apk_url_arm64": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-arm64-v8a.apk",
-  "apk_url_armv7": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-armeabi-v7a.apk",
-  "download_url": "https://github.com/powercutlive/salah-plus/raw/main/downloads/SalahPlus-v5.0.0-arm64-v8a.apk"
+  "version": "6.1.0",
+  "title": "SALAH PLUS v6.1.0",
+  "notes": "Comprehensive audited release: 211 sourced Islamic stories + 211 deep readings across 9 shelves (MIT, SamaOmmy/IQRA), 114 real Surah names & introductions everywhere (Quran Reader, Tafsir, Home, Continue Reading), Daily Hadith 'Read Full Hadith' deep-link, Daily Quran Verse fixed alignment with Audio/Bookmark/Share/Read Tafsir, 12 Prayer Calculation Methods (Dubai, Qatar, Kuwait, Singapore/MUIS, Turkey/Diyanet, Moonsighting Committee from adhan-kotlin MIT), Stop Adhan / Mute / Remind +10m notification controls, 5-tier Wazifa module with custom routines, live Search in Settings/More, always-visible Kindle Book Mode (Obsidian/Sepia/Ivory + Aa), 311-Dua Category Hub, 99 Names human recitation stream + offline speaker, 6-course 28-lesson Academy, and daily Verse/Hadith/Dua notification toggles.",
+  "apk_url_arm64": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/Salah-arm64-v8a.apk",
+  "apk_url_armv7": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/SalahPlus-v6.1.0-armeabi-v7a.apk",
+  "download_url": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/Salah-arm64-v8a.apk"
 }

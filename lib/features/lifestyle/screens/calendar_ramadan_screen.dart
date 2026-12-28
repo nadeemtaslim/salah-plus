@@ -131,7 +131,7 @@ class _CalendarRamadanScreenState extends ConsumerState<CalendarRamadanScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Full Islamic Calendar'),
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Full Islamic Calendar')),
         actions: [
           IconButton(
             tooltip: 'Share Selected Date & History',

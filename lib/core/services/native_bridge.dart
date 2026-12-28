@@ -280,6 +280,19 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> speakText({required String text, String lang = 'ar'}) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('speakText', {
+            'text': text,
+            'lang': lang,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> pauseAudio() async {
     if (!_isAndroid) return;
     try {

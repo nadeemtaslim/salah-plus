@@ -37,7 +37,7 @@ class _QuranAudioScreenState extends ConsumerState<QuranAudioScreen> {
     final ctrl = ref.read(audioControllerProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Quran Audio Player')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Quran Audio Player'))),
       body: FutureBuilder<List<SurahMeta>>(
         future: ContentRepository.instance.getSurahs(),
         builder: (context, snap) {

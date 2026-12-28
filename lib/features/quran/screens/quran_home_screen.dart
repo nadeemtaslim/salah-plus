@@ -37,12 +37,16 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.tr('nav_quran')),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(l.tr('nav_quran')),
+        ),
         actions: [
           IconButton(
-            tooltip: 'Tafsir & Taskhir',
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: () => context.push('/tafsir'),
+            tooltip: 'Kindle Book Mode',
+            icon: const Icon(Icons.auto_stories_rounded, color: SalahColors.champagneGold),
+            onPressed: () => context.push('/quran/read/${s.lastSurah}?ayah=${s.lastAyah}&kindle=1'),
           ),
           IconButton(
             tooltip: 'Audio Player',
@@ -76,39 +80,70 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               // Last Reading Position Hero Card
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => context.push('/quran/read/${s.lastSurah}?ayah=${s.lastAyah}'),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: const LinearGradient(
-                      colors: [SalahColors.deepEmerald, SalahColors.royalEmerald],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.4)),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF032D24), SalahColors.royalEmerald],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l.tr('continue_reading'),
-                                style: const TextStyle(color: SalahColors.softGold, fontSize: 12, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 6),
-                            Text('${last.number}. ${last.englishName}',
-                                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-                            Text('Ayah ${s.lastAyah} of ${last.numberOfAyahs} • Offline Ready (All 6,236 Ayahs)',
-                                style: const TextStyle(color: Color(0xCCFAF9F5), fontSize: 12)),
-                          ],
+                  border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.48)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l.tr('continue_reading'),
+                                  style: const TextStyle(color: SalahColors.softGold, fontSize: 12, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 5),
+                              Text('${last.number}. ${last.englishName}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                              Text('Ayah ${s.lastAyah} of ${last.numberOfAyahs} • 6,236 Ayahs Offline',
+                                  style: const TextStyle(color: Color(0xCCFAF9F5), fontSize: 12)),
+                            ],
+                          ),
                         ),
-                      ),
-                      ArabicText(last.nameAr.replaceAll('سُورَةُ ', ''), size: 28, color: SalahColors.champagneGold),
-                    ],
-                  ),
+                        ArabicText(last.nameAr.replaceAll('سُورَةُ ', ''), size: 28, color: SalahColors.champagneGold),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: SalahColors.champagneGold,
+                              foregroundColor: SalahColors.deepEmerald,
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                            ),
+                            onPressed: () => context.push('/quran/read/${s.lastSurah}?ayah=${s.lastAyah}'),
+                            icon: const Icon(Icons.menu_book_rounded, size: 17),
+                            label: const Text('Read Surah', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: SalahColors.softGold,
+                              side: const BorderSide(color: SalahColors.champagneGold),
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                            ),
+                            onPressed: () => context.push('/quran/read/${s.lastSurah}?ayah=${s.lastAyah}&kindle=1'),
+                            icon: const Icon(Icons.auto_stories_rounded, size: 17),
+                            label: const Text('Kindle Mode', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -118,9 +153,10 @@ class _QuranHomeScreenState extends ConsumerState<QuranHomeScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    _pill(context, Icons.auto_stories_outlined, 'Kindle Mode', () => context.push('/quran/read/${s.lastSurah}?ayah=${s.lastAyah}&kindle=1')),
                     _pill(context, Icons.auto_awesome_outlined, 'Surah Stories', () => context.push('/surah-stories')),
-                    _pill(context, Icons.auto_stories_outlined, 'Tafsir & Taskhir', () => context.push('/tafsir')),
-                    _pill(context, Icons.headphones_outlined, '15 Reciters Audio', () => context.push('/quran-audio')),
+                    _pill(context, Icons.menu_book_outlined, 'Tafsir & Taskhir', () => context.push('/tafsir')),
+                    _pill(context, Icons.headphones_outlined, '15 Reciters', () => context.push('/quran-audio')),
                     _pill(context, Icons.psychology_outlined, 'Hifz Planner', () => context.push('/quran-hifz')),
                     _pill(context, Icons.school_outlined, 'Arabic Courses', () => context.push('/learn-languages')),
                     _pill(context, Icons.check_circle_outline, 'Khatam Tracker', () => context.push('/tracker')),
