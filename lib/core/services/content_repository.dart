@@ -443,4 +443,14 @@ class ContentRepository {
     final surahs = await getSurahs();
     return surahs[(surahNumber - 1).clamp(0, surahs.length - 1)].englishName;
   }
+
+  Map<String, dynamic>? _academyData;
+
+  /// Independently authored offline Islamic Language Academy dataset (Qaida, Tajweed, Quranic Arabic, MSA/Saudi/Gulf, Hajj/Umrah, Urdu, Dialogues, Exercises).
+  Future<Map<String, dynamic>> getLanguageAcademy() async {
+    if (_academyData != null) return _academyData!;
+    final raw = await rootBundle.loadString('assets/data/language_academy_data.json');
+    _academyData = jsonDecode(raw) as Map<String, dynamic>;
+    return _academyData!;
+  }
 }

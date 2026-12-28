@@ -150,5 +150,16 @@ void main() {
       expect(await repo.getSurahName(2), contains('Baqara'));
       expect(await repo.getSurahName(114), contains('Naas'));
     });
+
+    test('v6.2 Islamic Language Academy offline dataset loads completely', () async {
+      final a = await ContentRepository.instance.getLanguageAcademy();
+      expect((a['qaida_lessons'] as List).length, 20);
+      expect((a['tajweed_lessons'] as List).length, 12);
+      expect((a['quranic_vocab'] as List).length, 96);
+      expect((a['arabic_phrases'] as List).length, 44);
+      expect((a['urdu_phrases'] as List).length, 25);
+      expect((a['dialogues'] as List).length, 6);
+      expect((a['exercises'] as List).length, 16);
+    });
   });
 }

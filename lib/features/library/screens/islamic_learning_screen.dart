@@ -112,12 +112,13 @@ class IslamicLearningScreen extends StatelessWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Wudu, Namaz & Muezzin')),
+          title: const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Wudu, Namaz & Muezzin')),
           bottom: const TabBar(
+            labelPadding: EdgeInsets.symmetric(horizontal: 6),
             tabs: [
-              Tab(text: 'Wudu & Rakat'),
-              Tab(text: '6 Postures'),
-              Tab(text: 'Muezzin & Imam'),
+              Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Wudu & Rakat', maxLines: 1))),
+              Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('6 Postures', maxLines: 1))),
+              Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Muezzin & Imam', maxLines: 1))),
             ],
           ),
         ),

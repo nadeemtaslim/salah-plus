@@ -415,24 +415,26 @@ class AboutScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Version: 6.1.0+7\n'
+                'Version: 6.2.0+8\n'
                 'Package: com.salahplus.app\n'
                 'Creator & Maintainer: Haji Nadeem Taslim\n'
                 'Update Repository: ${s.updateRepoOwner}/${s.updateRepoName}\n\n'
-                'Highlights in v6.1.0:\n'
-                '• 211 Sourced Islamic Stories + 211 Deep Readings (9 Shelves, MIT)\n'
-                '• 114 Real Surah Names & Introductions Across App\n'
-                '• Daily Hadith "Read Full Hadith" Deep-Link Button\n'
-                '• Daily Verse: Aligned Arabic, Audio, Bookmark, Share & Read Tafsir\n'
-                '• 12 Prayer Calculation Methods (Incl. Dubai, Qatar, Kuwait, MUIS, Turkey)\n'
-                '• Notification Controls: Stop Adhan, Mute & Remind +10m\n'
-                '• Always-Visible Kindle Book Mode (Obsidian / Sepia / Ivory + Aa)\n'
-                '• 311-Dua Category Hub with Live Counts & Full Hisnul Muslim\n'
-                '• 99 Names Human Recitation Stream + Offline Card Pronunciation\n'
-                '• 6-Course, 28-Lesson Academy & 5-Tier Wazifa Module\n'
-                '• Live Search in Settings/Tools & Daily Verse/Hadith/Dua Toggles\n'
-                '• Open-Source Credits: SamaOmmy/IQRA (MIT), batoulapps/adhan-kotlin (MIT)',
-                style: const TextStyle(height: 1.55),
+                'Highlights in v6.2.0 (Includes v5 + v6 + v6.1 + Academy):\n'
+                '• Fixed Muezzin & Imam TabBar Header (Zero Clipping)\n'
+                '• Complete Offline Islamic Language Academy (6 Tabs):\n'
+                '  – Personalised Roadmap & 50-min Daily Plan\n'
+                '  – 4-Level Noorani Qaida (20 lessons + 28 audio letters)\n'
+                '  – Interactive Arabic & Urdu Nastaliq Finger-Tracing Pads\n'
+                '  – 12-Lesson Hafs \'an \'Asim Tajweed Academy\n'
+                '  – 96 Root-Tagged Quranic Arabic Words\n'
+                '  – 44 MSA, Saudi, Gulf & Hajj Emergency Phrases\n'
+                '  – Complete Urdu Academy (9 extra letters + blends + 25 phrases)\n'
+                '  – Offline Multilingual Dictionary (EN ↔ AR ↔ UR)\n'
+                '  – 6 Branching Offline Roleplay Dialogues\n'
+                '  – SM-2 Spaced-Repetition Flashcards (1–60d) & 16-Q Quiz\n'
+                '• Plus ALL v6.1 features: 211 MIT Stories, Real Surah Names,\n'
+                '  Kindle Mode, 311-Dua Hub, 99 Names Audio, 12 Calc Methods',
+                style: const TextStyle(height: 1.5),
               ),
             ),
           ),

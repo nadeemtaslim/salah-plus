@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/audio_controller.dart';
+import '../../../core/services/content_repository.dart';
+import '../../../core/services/native_bridge.dart';
 import '../../../core/services/share_helper.dart';
 import '../../../core/theme/salah_colors.dart';
 import '../../../shared/widgets/luxury_components.dart';
+import 'academy_widgets.dart';
 
-/// Complete Learning Academy with 4 full structured courses (readable lessons inside EVERY module!),
-/// tap-to-hear Arabic & Urdu letter sounds, quiz, progress %, Share & personal Certificate!
+/// Complete Offline-First Islamic Language Academy (By Haji Nadeem Taslim)
+/// Covers: Personalised Onboarding & 50-min Plan, 4-Level Noorani Qaida (20 lessons + 28 letters + Tracing),
+/// Hafs 'an 'Asim Tajweed (12 lessons), Quranic Arabic (96 root-tagged words),
+/// MSA + Saudi + Gulf + Hajj & Umrah Phrasebook, Complete Urdu Academy (9 extra letters + Nastaliq + Tracing),
+/// Offline Multilingual Dictionary, 6 Branching Roleplay Dialogues, SM-2 Smart Revision (SRS), and Multi-Track Quiz.
 class LanguageAcademyScreen extends ConsumerStatefulWidget {
   const LanguageAcademyScreen({super.key});
 
@@ -15,41 +22,63 @@ class LanguageAcademyScreen extends ConsumerStatefulWidget {
   ConsumerState<LanguageAcademyScreen> createState() => _LanguageAcademyScreenState();
 }
 
-class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
-  Set<String> _completedLessons = {};
+class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
+  Set<String> _done = {};
+  int _xp = 0;
+  int _dailyGoalMin = 50;
+  String _selectedGoalPath = 'Learn everything';
+  int _qaidaLevel = 0; // 0 = all
+  String _arabicFilter = 'Quranic';
+  bool _emergencyLarge = false;
+  String _dictQuery = '';
   int _quizIdx = 0;
-  int _score = 0;
-  String? _picked;
+  int _quizScore = 0;
+  String? _quizPicked;
+
+  static const _goalChoices = [
+    'I cannot read Arabic',
+    'I recognise Arabic letters',
+    'I can read Quran slowly',
+    'I can read but not understand',
+    'Improve Tajweed',
+    'Speak Arabic (MSA/Saudi/Gulf)',
+    'Learn Urdu (read/write/speak)',
+    'Learn everything',
+  ];
+
+  static const _dailyDurations = [5, 10, 15, 20, 30, 45, 50, 60];
 
   static const _arabicLetters = [
-    ('ا', 'Alif', 'aa / a', 'ـا  ا', 'Empty space of mouth — straight tall line'),
-    ('ب', 'Ba', 'b', 'ـب  ـبـ  بـ  ب', 'Both lips pressed together (1 dot below)'),
-    ('ت', 'Ta', 't (soft)', 'ـت  ـتـ  تـ  ت', 'Tip of tongue behind upper teeth (2 dots above)'),
-    ('ث', 'Tha', 'th (think)', 'ـث  ـثـ  ثـ  ث', 'Tongue tip touches upper teeth edge (3 dots above)'),
-    ('ج', 'Jeem', 'j', 'ـج  ـجـ  جـ  ج', 'Middle of tongue meets palate (1 dot inside)'),
+    ('ا', 'Alif', 'aa / a', 'ـا  ا', 'Empty space of mouth — non-connector'),
+    ('ب', 'Ba', 'b', 'ـب  ـبـ  بـ  ب', 'Both lips gently together (1 dot below)'),
+    ('ت', 'Ta', 't (soft)', 'ـت  ـتـ  تـ  ت', 'Tongue tip behind upper teeth (2 dots above)'),
+    ('ث', 'Tha', 'th (think)', 'ـث  ـثـ  ثـ  ث', 'Tongue tip at teeth edge (3 dots above)'),
+    ('ج', 'Jeem', 'j', 'ـج  ـجـ  جـ  ج', 'Middle of tongue to palate (1 dot inside)'),
     ('ح', 'Ha', 'deep h', 'ـح  ـحـ  حـ  ح', 'Middle throat whisper (no dot)'),
-    ('خ', 'Kha', 'kh (throat)', 'ـخ  ـخـ  خـ  خ', 'Upper throat like soft "kh" (1 dot above)'),
-    ('د', 'Dal', 'd (soft)', 'ـد  د', 'Tip of tongue to roots of upper teeth'),
-    ('ذ', 'Dhal', 'dh (this)', 'ـذ  ذ', 'Tip of tongue gently between teeth (1 dot)'),
-    ('ر', 'Ra', 'r', 'ـر  ر', 'Tip of tongue taps upper gum ridge'),
-    ('ز', 'Zay', 'z', 'ـز  ز', 'Buzzing "z" sound (1 dot above)'),
-    ('س', 'Seen', 's', 'ـس  ـسـ  سـ  س', 'Light "s" whistle (3 teeth, no dots)'),
-    ('ش', 'Sheen', 'sh', 'ـش  ـشـ  شـ  ش', 'Middle tongue spreads for "sh" (3 dots)'),
-    ('ص', 'Sad', 'heavy S', 'ـص  ـصـ  صـ  ص', 'Full-mouth heavy "S" (back tongue raised)'),
+    ('خ', 'Kha', 'kh (throat)', 'ـخ  ـخـ  خـ  خ', 'Upper throat sound (1 dot above)'),
+    ('د', 'Dal', 'd (soft)', 'ـد  د', 'Tongue tip to upper teeth roots — non-connector'),
+    ('ذ', 'Dhal', 'dh (this)', 'ـذ  ذ', 'Tongue tip between teeth — non-connector'),
+    ('ر', 'Ra', 'r', 'ـر  ر', 'Tongue tip taps upper gum — non-connector'),
+    ('ز', 'Zay', 'z', 'ـز  ز', 'Buzzing z sound — non-connector'),
+    ('س', 'Seen', 's', 'ـس  ـسـ  سـ  س', 'Light s whistle (3 teeth, no dots)'),
+    ('ش', 'Sheen', 'sh', 'ـش  ـشـ  شـ  ش', 'Middle tongue spreads (3 dots above)'),
+    ('ص', 'Sad', 'heavy S', 'ـص  ـصـ  صـ  ص', 'Full-mouth heavy S (back tongue raised)'),
     ('ض', 'Dad', 'heavy D', 'ـض  ـضـ  ضـ  ض', 'Side of tongue presses upper molars'),
-    ('ط', 'Ta', 'heavy T', 'ـط  ـطـ  طـ  ط', 'Full-mouth heavy "T"'),
-    ('ظ', 'Za', 'heavy Z', 'ـظ  ـظـ  ظـ  ظ', 'Heavy "dh/z" between teeth'),
+    ('ط', 'Ta', 'heavy T', 'ـط  ـطـ  طـ  ط', 'Full-mouth heavy T'),
+    ('ظ', 'Za', 'heavy Z', 'ـظ  ـظـ  ظـ  ظ', 'Heavy dh/z between teeth'),
     ('ع', 'Ayn', 'deep a', 'ـع  ـعـ  عـ  ع', 'Deep middle throat squeeze'),
-    ('غ', 'Ghayn', 'gh', 'ـغ  ـغـ  غـ  غ', 'Gargling upper throat sound (1 dot)'),
-    ('ف', 'Fa', 'f', 'ـف  ـفـ  فـ  ف', 'Upper teeth gently touch lower lip (1 dot)'),
-    ('ق', 'Qaf', 'deep K', 'ـق  ـقـ  قـ  ق', 'Back of tongue hits soft palate (2 dots)'),
-    ('ك', 'Kaf', 'k', 'ـك  ـكـ  كـ  ك', 'Light "k" forward of Qaf'),
+    ('غ', 'Ghayn', 'gh', 'ـغ  ـغـ  غـ  غ', 'Upper throat gargle (1 dot above)'),
+    ('ف', 'Fa', 'f', 'ـف  ـفـ  فـ  ف', 'Upper teeth touch lower lip (1 dot above)'),
+    ('ق', 'Qaf', 'deep K', 'ـق  ـقـ  قـ  ق', 'Back tongue hits soft palate (2 dots above)'),
+    ('ك', 'Kaf', 'k', 'ـك  ـكـ  كـ  ك', 'Light k forward of Qaf'),
     ('ل', 'Lam', 'l', 'ـل  ـلـ  لـ  ل', 'Edge of tongue meets upper gum'),
-    ('م', 'Meem', 'm', 'ـم  ـمـ  مـ  م', 'Both lips close softly with nasal tone'),
+    ('م', 'Meem', 'm', 'ـم  ـمـ  مـ  م', 'Both lips close with soft nasal hum'),
     ('ن', 'Noon', 'n', 'ـن  ـنـ  نـ  ن', 'Tongue tip + light nose resonance (1 dot)'),
-    ('ه', 'Ha', 'soft h', 'ـه  ـهـ  هـ  ه', 'Bottom throat airy "h"'),
-    ('و', 'Waw', 'w / oo', 'ـو  و', 'Rounded lips pushed forward'),
-    ('ي', 'Ya', 'y / ee', 'ـي  ـيـ  يـ  ي', 'Middle tongue raised toward palate (2 dots below)'),
+    ('ه', 'Ha', 'soft h', 'ـه  ـهـ  هـ  ه', 'Bottom throat airy h'),
+    ('و', 'Waw', 'w / oo', 'ـو  و', 'Rounded lips — non-connector'),
+    ('ي', 'Ya', 'y / ee', 'ـي  ـيـ  يـ  ي', 'Middle tongue raised (2 dots below)'),
   ];
 
   static const _urduExtraLetters = [
@@ -60,839 +89,908 @@ class _LanguageAcademyScreenState extends ConsumerState<LanguageAcademyScreen> {
     ('ڑ', 'Ray (flap)', 'r (ड़)', 'Quick tongue flap'),
     ('ژ', 'Zhay', 'zh', 'Soft "s" in "measure"'),
     ('گ', 'Gaf', 'g', 'As in Gulab (rose)'),
-    ('ں', 'Noon Ghunna', 'nasal n', 'Nasal ending without hard "n"'),
+    ('ں', 'Noon Ghunna', 'nasal n', 'Nasal ending without hard n'),
     ('ے', 'Badi Ye', 'ay / e', 'As in Mere (my)'),
   ];
 
-  static const _courses = [
-    _CourseData(
-      id: 'arabic_foundations',
-      title: 'Quranic Arabic: Beginner to Reader',
-      level: 'Beginner • 6 Full Lessons',
-      about: 'Start from zero and learn all 28 Arabic letters, connected forms, short vowels (Harakat), Tanween, Sukoon, Shaddah, and everyday Quranic words.',
-      resources: ['28 Arabic Letters Audio Tab', 'Connected Shape Reference', 'Core Quranic Vocabulary Sheet'],
-      modules: [
-        _LessonData(
-          id: 'm1',
-          title: 'Lesson 1: Meet the Arabic Alphabet',
-          summary: 'Right-to-left script with 28 letters.',
-          arabic: 'أ ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي',
-          content: 'Arabic is written and read from RIGHT to LEFT. Every letter has a distinct name and sound. Notice there are no capital or lowercase letters — instead, letters change shape slightly depending on whether they appear at the beginning, middle, or end of a word.\n\nPractice Tip: Open the "Arabic Letters" tab next door and tap 5 letters every day to master their sounds.',
-        ),
-        _LessonData(
-          id: 'm2',
-          title: 'Lesson 2: Dots & Sound Families',
-          summary: 'Master matching shapes distinguished by dots.',
-          arabic: 'ب ت ث  •  ج ح خ  •  د ذ  •  ر ز  •  س ش  •  ص ض',
-          content: 'Many Arabic letters share the EXACT same base curve and differ only by dots:\n• Boat family: ب (1 below = B), ت (2 above = T), ث (3 above = Th)\n• Wave family: ج (1 inside = J), ح (empty = deep H), خ (1 above = Kh)\n• Heavy vs Light: Always raise the back of your tongue for ص ض ط ظ ق غ خ.',
-        ),
-        _LessonData(
-          id: 'm3',
-          title: 'Lesson 3: The 6 Non-Connecting Letters',
-          summary: 'Know which letters never join to the left.',
-          arabic: 'ا  د  ذ  ر  ز  و',
-          content: 'Most Arabic letters hold hands on both sides. Only SIX letters refuse to connect to the letter coming after them (to their left):\nAlif (ا), Dal (د), Dhal (ذ), Ra (ر), Zay (ز), and Waw (و).\n\nExample: رَزَقَ (Razaqa — He provided). Notice Ra and Zay stand cleanly separate.',
-        ),
-        _LessonData(
-          id: 'm4',
-          title: 'Lesson 4: Short Vowels (Harakat)',
-          summary: 'Fatha (Zabar), Kasra (Zer), Damma (Pesh).',
-          arabic: 'بَ (Ba)  •  بِ (Bi)  •  بُ (Bu)',
-          content: '• Fatha / Zabar (ــَـ): Short dash ABOVE → short "a" sound (like "u" in "but").\n• Kasra / Zer (ــِـ): Short dash BELOW → short "i" sound (like "i" in "sit").\n• Damma / Pesh (ــُـ): Tiny curl ABOVE → short "u" sound (like "u" in "put").\n\nKeep each vowel crisp — just ONE beat long!',
-        ),
-        _LessonData(
-          id: 'm5',
-          title: 'Lesson 5: Tanween, Sukoon & Shaddah',
-          summary: 'Double vowels, resting stop & doubled consonants.',
-          arabic: 'بً (ban)  •  بٍ (bin)  •  بٌ (bun)  •  بْ (b)  •  بّ (bb)',
-          content: '• Tanween (ــً ــٍ ــٌ): Adds an "-n" sound at the end of nouns: Kitaabun, Baytin, Qalaman.\n• Sukoon (ــْـ): Tiny circle indicating NO vowel — stop gently on the consonant: قُلْ (Qul).\n• Shaddah (ــّـ): "w"-shaped mark meaning double/stress the letter: رَبِّ (Rabbi).',
-        ),
-        _LessonData(
-          id: 'm6',
-          title: 'Lesson 6: Essential Quranic Vocabulary',
-          summary: 'High-frequency words appearing hundreds of times.',
-          arabic: 'رَبّ • كِتَاب • نُور • رَحْمَة • هُدًى • صَلَاة • جَنَّة',
-          content: '• رَبّ (Rabb) — Lord / Sustainer\n• كِتَاب (Kitab) — Book / Scripture\n• نُور (Noor) — Light\n• رَحْمَة (Rahmah) — Mercy\n• هُدًى (Huda) — Guidance\n• صَلَاة (Salah) — Prayer\n• جَنَّة (Jannah) — Paradise\n• قَلْب (Qalb) — Heart\n• عِلْم (Ilm) — Knowledge\n• سَلَام (Salam) — Peace',
-        ),
-      ],
-    ),
-    _CourseData(
-      id: 'tajweed_mastery',
-      title: 'Recite with Fluency: Complete Tajweed',
-      level: 'Intermediate → Advanced • 6 Full Lessons',
-      about: 'Master essential rules for reciting the Holy Quran accurately and respectfully: Makharij, Sifaat, Noon/Meem Sakinah, Qalqalah, Madd, and Waqf stops.',
-      resources: ['Qalqalah Echo Letters', 'Idgham & Ikhfa Rules', 'Quranic Stop Symbols Key'],
-      modules: [
-        _LessonData(
-          id: 't1',
-          title: 'Lesson 1: Makharij al-Huruf (5 Articulation Areas)',
-          summary: 'Where every Arabic sound originates.',
-          arabic: 'ٱلْجَوْف • ٱلْحَلْق • ٱللِّسَان • ٱلشَّفَتَان • ٱلْخَيْشُوم',
-          content: 'Every Arabic letter emerges from one of 5 main speech zones:\n1. Al-Jawf (Empty mouth space): Long vowels ا و ي.\n2. Al-Halq (Throat): ء ه (bottom), ع ح (middle), غ خ (upper).\n3. Al-Lisan (Tongue): Most consonants (ق ك ج ش ي ض ل ن ر ط د ت ص ز س ظ ذ ث).\n4. Ash-Shafatan (Lips): ف ب م و.\n5. Al-Khayshoom (Nasal cavity): Ghunna nasal resonance.',
-        ),
-        _LessonData(
-          id: 't2',
-          title: 'Lesson 2: Heavy vs Light Letters (Tafkheem)',
-          summary: 'The 7 permanently heavy letters.',
-          arabic: 'خُصَّ ضَغْطٍ قِظْ  (خ ص ض غ ط ق ظ)',
-          content: 'Memorize the classic mnemonic "Khussa Daghtin Qiz" — these 7 letters are ALWAYS pronounced full-mouth (heavy) by elevating the back of your tongue toward the roof of the mouth. All other letters are light (except ر and ل of "Allah" depending on surrounding vowels).',
-        ),
-        _LessonData(
-          id: 't3',
-          title: 'Lesson 3: Noon Sakinah (نْ) & Tanween Rules',
-          summary: 'Izhar, Idgham, Iqlab & Ikhfa.',
-          arabic: 'ي ر م ل و ن  (يَرْمَلُونَ)',
-          content: 'When نْ or Tanween is followed by:\n1. Throat letters (ء ه ع ح غ خ) → IZHAR (pronounce clearly).\n2. Letters in ي ر م ل و ن → IDGHAM (merge smoothly; nasal with ي ن م و).\n3. Letter ب → IQLAB (change N sound to hidden M with nasal hold).\n4. Remaining 15 letters → IKHFA (softly hide N sound with 2-count nasal tone).',
-        ),
-        _LessonData(
-          id: 't4',
-          title: 'Lesson 4: Ghunna (Nasal Resonance)',
-          summary: 'Hold Noon/Meem Shaddah for 2 counts.',
-          arabic: 'إِنَّ • ثُمَّ • عَمَّ',
-          content: 'Whenever you see Noon Mushaddadah (نّ) or Meem Mushaddadah (مّ), linger gently on the nasal hum for TWO full counts before moving to the next vowel. Think of "In-na", "Thum-ma", "Am-ma" with peaceful serenity.',
-        ),
-        _LessonData(
-          id: 't5',
-          title: 'Lesson 5: Qalqalah & Madd Elongation',
-          summary: 'Echo bounce & smooth stretching.',
-          arabic: 'قُطْبُ جَدٍّ  (ق ط ب ج د)',
-          content: '• Qalqalah (Echo letters: ق ط ب ج د): Give a crisp, light rebound when carrying Sukoon — e.g., قُلْ هُوَ اللَّهُ أَحَدْ (Ahad!).\n• Natural Madd (2 counts): Stretch ا after Fatha, و after Damma, ي after Kasra.\n• Secondary Madd (4–6 counts): Stretch longer when followed by Hamza (ء) or Sukoon (~).',
-        ),
-        _LessonData(
-          id: 't6',
-          title: 'Lesson 6: Al-Waqf wal-Ibtida (Quran Stop Marks)',
-          summary: 'Know exactly where to pause or continue.',
-          arabic: 'مـ  •  لا  •  ج  •  صلے  •  قلے',
-          content: '• مـ (Waqf Lazim): MUST stop to preserve true meaning.\n• لا (La): Do NOT stop here; continue reading smoothly.\n• ج (Ja\'iz): Equal option to pause or continue.\n• صلے (Al-Wasl Awla): Better to continue.\n• قلے (Al-Waqf Awla): Better to stop and breathe.',
-        ),
-      ],
-    ),
-    _CourseData(
-      id: 'urdu_nastaliq',
-      title: 'Urdu Reading & Nastaliq Script',
-      level: 'Beginner → Reader • 4 Full Lessons',
-      about: 'Read Urdu books, Naat poetry, Hadith translations, and Tafsir comfortably using authentic Nastaliq typography and the 9 extra Urdu letters.',
-      resources: ['9 Extra Urdu Letters Audio Tab', 'Aspiration (Do-Chashmi He) Chart', 'Everyday Islamic Urdu Phrases'],
-      modules: [
-        _LessonData(
-          id: 'u1',
-          title: 'Lesson 1: The 9 Extra Urdu Letters',
-          summary: 'Sounds unique to Urdu beyond Arabic.',
-          arabic: 'پ  ٹ  چ  ڈ  ڑ  ژ  گ  ں  ے',
-          content: 'Urdu uses all 28 Arabic letters PLUS these 9 essential letters for South Asian speech:\nپ (P), ٹ (hard T), چ (Ch), ڈ (hard D), ڑ (flapped R), ژ (Zh), گ (G), ں (nasal Noon Ghunna), and ے (Badi Ye "ay/e"). Tap the "Urdu Letters" tab to hear each one!',
-        ),
-        _LessonData(
-          id: 'u2',
-          title: 'Lesson 2: Do-Chashmi He (ھ) Aspirations',
-          summary: 'Breath-filled consonant blends.',
-          arabic: 'بھ  پھ  تھ  ٹھ  جھ  چھ  کھ  گھ',
-          content: 'Adding the butterfly-shaped ھ (Do-Chashmi He) adds a soft puff of air:\n• بھائی (Bhaai — brother)\n• پھول (Phool — flower)\n• گھر (Ghar — home)\n• کھانا (Khaana — food)',
-        ),
-        _LessonData(
-          id: 'u3',
-          title: 'Lesson 3: Reading Diagonal Nastaliq Flow',
-          summary: 'Follow flowing word cascades naturally.',
-          arabic: 'اَلْحَمْدُ لِلّٰہِ رَبِّ الْعَالَمِیْن',
-          content: 'Unlike straight-line Arabic Naskh, Urdu Nastaliq stacks letters gently downwards from top-right to bottom-left. Read the whole word shape by recognizing starting dots, curves, and ending tail (ا، ر، ن، ں، ے).',
-        ),
-        _LessonData(
-          id: 'u4',
-          title: 'Lesson 4: Everyday Islamic Urdu Phrases',
-          summary: 'Respectful daily expressions.',
-          arabic: 'السلام علیکم • جزاک اللہ خیر • ماشاءاللہ',
-          content: '• السلام علیکم (Assalamu Alaikum) — Peace be upon you\n• وعلیکم السلام (Wa Alaikumus Salam) — And upon you be peace\n• جزاک اللہ خیر (JazakAllah Khair) — May Allah reward you with good\n• ان شاء اللہ (InshaAllah) — If Allah wills\n• ماشاءاللہ (MashaAllah) — As Allah has willed',
-        ),
-      ],
-    ),
-    _CourseData(
-      id: 'pillars_iman',
-      title: 'Pillars of Islam, Iman & Daily Sunnah',
-      level: 'Essential Foundations • 4 Full Lessons',
-      about: 'Clear, authentic overview of the Five Pillars of Islam, Six Articles of Faith, everyday Prophetic manners, and sincere intention (Niyyah).',
-      resources: ['Hadith Jibril Reference (Sahih Muslim 8)', 'Daily Sunnah Checklist'],
-      modules: [
-        _LessonData(
-          id: 'p1',
-          title: 'Lesson 1: Five Pillars of Islam',
-          summary: 'Core actions defining Muslim practice.',
-          arabic: 'شَهَادَة • صَلَاة • زَكَاة • صَوْم • حَجّ',
-          content: '1. Shahadah: Declaring there is no god worthy of worship except Allah, and Muhammad ﷺ is His Messenger.\n2. Salah: Performing the 5 daily prayers.\n3. Zakat: Annual 2.5% obligatory charity on qualifying wealth.\n4. Sawm: Fasting in the blessed month of Ramadan.\n5. Hajj: Pilgrimage to Makkah once in a lifetime if able.',
-        ),
-        _LessonData(
-          id: 'p2',
-          title: 'Lesson 2: Six Articles of Iman (Faith)',
-          summary: 'Foundations of belief in the heart.',
-          arabic: 'بِٱللَّٰهِ • مَلَائِكَتِهِ • كُتُبِهِ • رُسُلِهِ • ٱلْيَوْمِ ٱلْآخِرِ • ٱلْقَدَرِ',
-          content: 'Belief in: (1) Allah alone, (2) His Angels, (3) His Revealed Books, (4) His Prophets & Messengers, (5) The Last Day (Hereafter), and (6) Divine Decree (Qadar), both good and challenging.',
-        ),
-        _LessonData(
-          id: 'p3',
-          title: 'Lesson 3: Sincerity (Ikhlas) & Good Character',
-          summary: 'The weightiest deed on the scale.',
-          arabic: 'إِنَّمَا ٱلْأَعْمَالُ بِٱلنِّيَّاتِ',
-          content: '"Actions are judged only by intentions." (Sahih al-Bukhari 1). Good manners toward parents, neighbors, spouses, animals, and strangers elevate a believer more than outward show.',
-        ),
-        _LessonData(
-          id: 'p4',
-          title: 'Lesson 4: Everyday Prophetic Sunnah Habits',
-          summary: 'Simple routines that bring Barakah.',
-          arabic: 'بِسْمِ ٱللَّٰهِ • ٱلْحَمْدُ لِلَّٰهِ',
-          content: '• Say Bismillah before eating, entering/leaving home, or starting any good work.\n• Use the right hand for eating, drinking, and giving.\n• Smile gently, greet people warmly with Salam, and forgive others.\n• Sleep early after Isha and wake up briefly for Fajr & remembrance.',
-        ),
-      ],
-    ),
-    _CourseData(
-      id: 'seerah_prophet',
-      title: 'Seerah of Prophet Muhammad ﷺ',
-      level: 'Inspiring History • 4 Full Lessons',
-      about: 'Walk through the blessed life of the Final Messenger ﷺ from Makkah to Madinah — his honesty, patience, leadership, brotherhood, and universal mercy.',
-      resources: ['Key Dates Timeline', 'Lessons from the Farewell Sermon', 'Related Quranic References'],
-      modules: [
-        _LessonData(
-          id: 's1',
-          title: 'Lesson 1: Birth & Honesty in Makkah',
-          summary: 'Al-Sadiq and Al-Amin before Prophethood.',
-          arabic: 'ٱلصَّادِقُ ٱلْأَمِينُ',
-          content: 'Born in the Year of the Elephant (570 CE) in Makkah, Muhammad ﷺ grew up an orphan under the care of his grandfather Abdul Muttalib and uncle Abu Talib. Known across Makkah as As-Sadiq (The Truthful) and Al-Amin (The Trustworthy), even those who later opposed his message entrusted him with their valuables.',
-        ),
-        _LessonData(
-          id: 's2',
-          title: 'Lesson 2: First Revelation & Patience',
-          summary: 'Cave of Hira, Surah Al-Alaq & steadfastness.',
-          arabic: 'ٱقْرَأْ بِٱسْمِ رَبِّكَ ٱلَّذِي خَلَقَ',
-          content: 'At age 40 in the Cave of Hira, Angel Jibril brought the first words of the Quran: "Read in the name of your Lord who created" (Quran 96:1). Over 13 difficult years in Makkah, the Prophet ﷺ taught pure monotheism, dignity for the weak, and unmatched patience despite boycott and persecution.',
-        ),
-        _LessonData(
-          id: 's3',
-          title: 'Lesson 3: The Hijrah & Madinah Brotherhood',
-          summary: 'Building a compassionate community.',
-          arabic: 'إِنَّمَا ٱلْمُؤْمِنُونَ إِخْوَةٌ',
-          content: 'The migration (Hijrah, 622 CE) marks Year 1 of the Islamic calendar. Upon arriving in Madinah, the Prophet ﷺ first built Masjid an-Nabawi, united the Muhajirun and Ansar in brotherhood, and drafted the Charter of Madinah establishing mutual justice and rights among diverse tribes.',
-        ),
-        _LessonData(
-          id: 's4',
-          title: 'Lesson 4: Mercy at Makkah & Farewell Sermon',
-          summary: 'Forgiveness, equality & timeless guidance.',
-          arabic: 'وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ',
-          content: 'Entering Makkah peacefully in 8 AH, the Prophet ﷺ forgave his former enemies: "No blame upon you today." In his Farewell Sermon (10 AH), he proclaimed equality for all humanity: no Arab has superiority over a non-Arab, nor a non-Arab over an Arab, except by piety and good character.',
-        ),
-      ],
-    ),
-    _CourseData(
-      id: 'fiqh_salah',
-      title: 'Fiqh of Salah & Purification',
-      level: 'Practical Worship • 4 Full Lessons',
-      about: 'Understand the practical rulings of Wudu, Ghusl, Tayammum, pillars and conditions of Salah, Sajdah Sahw (prostration of forgetfulness), Jummah, and travel prayer.',
-      resources: ['Hanafi & Shafi Comparison Notes', 'Sajdah Sahw Quick Chart', 'Qaza & Travel Prayer Guide'],
-      modules: [
-        _LessonData(
-          id: 'f1',
-          title: 'Lesson 1: Wudu, Ghusl & Tayammum Essentials',
-          summary: 'When each purification applies.',
-          arabic: 'إِنَّ ٱللَّٰهَ يُحِبُّ ٱلتَّوَّابِينَ وَيُحِبُّ ٱلْمُتَطَهِّرِينَ',
-          content: '• Wudu: Obligatory before Salah & touching the Mushaf. Fard acts (Quran 5:6): washing face, arms to elbows, wiping head, washing feet to ankles.\n• Ghusl: Full body purification rinsing mouth, nose, and entire body.\n• Tayammum: Dry purification using clean earth/dust when water is unavailable or harmful.',
-        ),
-        _LessonData(
-          id: 'f2',
-          title: 'Lesson 2: Conditions & Pillars (Fard) of Salah',
-          summary: 'Keys that validate every prayer.',
-          arabic: 'أَقِيمُوا ٱلصَّلَاةَ',
-          content: 'Before starting (Shurut): Purity of body, clothes & place; covering Awrah; prayer time begun; facing Qibla; sincere Niyyah.\nInside Salah (Arkan): Opening Takbir (Takbiratul Ihram), Standing (Qiyam), Reciting Al-Fatihah, Bowing (Ruku), Rising steadily, Two Prostrations (Sujood), Final Sitting (Qa\'dah) & Salam.',
-        ),
-        _LessonData(
-          id: 'f3',
-          title: 'Lesson 3: Sajdah Sahw (Forgetfulness Prostration)',
-          summary: 'How to gently correct an honest mistake.',
-          arabic: 'سَجْدَتَا ٱلسَّهْوِ',
-          content: 'If you accidentally miss a Wajib act (e.g., forgetting first Tashahhud) or add/hesitate on a Rak\'ah count, perform two extra prostrations (Sajdah Sahw) at the end of prayer (Hanafi: after 1 Salam to the right, 2 sajdahs, Tashahhud, Durood, Dua, Salam; Shafi/Maliki/Hanbali: right before Salam or after per specific error).',
-        ),
-        _LessonData(
-          id: 'f4',
-          title: 'Lesson 4: Jummah, Jamaat & Travel (Qasr)',
-          summary: 'Congregational blessings & traveler mercy.',
-          arabic: 'فَلَا جُنَاحَ عَلَيْكُمْ أَن تَقْصُرُوا مِنَ ٱلصَّلَاةِ',
-          content: '• Jamaat: Praying in congregation carries 27× greater reward (Sahih al-Bukhari 645).\n• Jummah: 2 Fard Rak\'ahs led after the Friday Khutbah, replacing Dhuhr.\n• Travel (Qasr): When traveling beyond ~78–88 km (approx. 48 miles), shorten 4-Rak\'ah Fard prayers (Dhuhr, Asr, Isha) to 2 Rak\'ahs as a mercy from Allah.',
-        ),
-      ],
-    ),
-  ];
-
-  static const _quiz = [
-    ('Tap the heavy "S" sound in Arabic:', 'ص', ['س', 'ص', 'ش', 'ث']),
-    ('Which Urdu letter makes the "P" sound in Paani?', 'پ', ['ب', 'پ', 'ف', 'ت']),
-    ('Where does "Ayn (ع)" come from?', 'Middle throat', ['Lips', 'Teeth', 'Middle throat', 'Nose']),
-    ('What does Fatha (Zabar ــَـ) sound like?', 'Short "a"', ['Short "a"', 'Short "i"', 'Short "u"', 'Silent']),
-    ('How do you read "كِتَابٌ"?', 'Kitaabun (Book)', ['Qalamun (Pen)', 'Kitaabun (Book)', 'Baytun (House)', 'Masjidun']),
-    ('Which letters are Qalqalah (echo letters)?', 'ق ط ب ج د', ['ق ط ب ج د', 'ي ر م ل و ن', 'ا د ذ ر ز و', 'س ص ش ض']),
+  static const _urduBlends = [
+    ('بھ', 'bh', 'بھائی — Bhaai (brother)'),
+    ('پھ', 'ph', 'پھول — Phool (flower)'),
+    ('تھ', 'th', 'تھوڑا — Thoda (a little)'),
+    ('ٹھ', 'ṭh', 'ٹھیک — Theek (fine)'),
+    ('جھ', 'jh', 'جھنڈا — Jhanda (flag)'),
+    ('چھ', 'chh', 'چھوٹا — Chhota (small)'),
+    ('کھ', 'kh', 'کھانا — Khaana (food)'),
+    ('گھ', 'gh', 'گھر — Ghar (home)'),
   ];
 
   @override
   void initState() {
     super.initState();
-    _loadProgress();
+    _tabCtrl = TabController(length: 6, vsync: this);
+    _loadPrefs();
   }
 
-  Future<void> _loadProgress() async {
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPrefs() async {
     final sp = await SharedPreferences.getInstance();
-    final list = sp.getStringList('academy_completed_lessons') ?? const [];
-    if (mounted) setState(() => _completedLessons = list.toSet());
+    if (!mounted) return;
+    setState(() {
+      _done = (sp.getStringList('academy_completed_lessons') ?? const []).toSet();
+      _xp = sp.getInt('academy_xp') ?? 0;
+      _dailyGoalMin = sp.getInt('academy_daily_goal') ?? 50;
+      _selectedGoalPath = sp.getString('academy_goal_path') ?? 'Learn everything';
+    });
   }
 
-  Future<void> _toggleLesson(String lessonKey) async {
-    final next = Set<String>.from(_completedLessons);
-    if (!next.add(lessonKey)) next.remove(lessonKey);
-    setState(() => _completedLessons = next);
+  Future<void> _markDone(String key) async {
+    final next = Set<String>.from(_done);
+    final added = next.add(key);
+    if (!added) next.remove(key);
+    final newXp = added ? _xp + 15 : (_xp - 15).clamp(0, 999999);
+    setState(() {
+      _done = next;
+      _xp = newXp;
+    });
     final sp = await SharedPreferences.getInstance();
     await sp.setStringList('academy_completed_lessons', next.toList());
+    await sp.setInt('academy_xp', newXp);
   }
 
-  void _speak(String rawId, String label, String sub) {
-    ref.read(audioControllerProvider.notifier).play(url: 'raw://$rawId', title: label, subtitle: sub);
+  Future<void> _saveGoal(String path, int minutes) async {
+    setState(() {
+      _selectedGoalPath = path;
+      _dailyGoalMin = minutes;
+    });
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString('academy_goal_path', path);
+    await sp.setInt('academy_daily_goal', minutes);
   }
 
-  double _courseProgress(_CourseData c) {
-    if (c.modules.isEmpty) return 0;
-    final done = c.modules.where((m) => _completedLessons.contains('${c.id}_${m.id}')).length;
-    return done / c.modules.length;
+  void _speakRaw(String rawId, String title, String sub) {
+    ref.read(audioControllerProvider.notifier).play(url: 'raw://$rawId', title: title, subtitle: sub);
   }
 
-  void _openLessonReader(_CourseData course, _LessonData lesson, VoidCallback onChanged) {
-    final key = '${course.id}_${lesson.id}';
+  void _openHandwriting(bool isUrdu) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HandwritingTraceSheet(
+          title: isUrdu ? 'Urdu Nastaliq Handwriting' : 'Arabic Handwriting Pad',
+          letters: isUrdu
+              ? _urduExtraLetters.map((e) => e.$1).toList()
+              : _arabicLetters.map((e) => e.$1).toList(),
+          isUrdu: isUrdu,
+        ),
+      ),
+    );
+  }
+
+  void _openGoalDialog() {
+    String tmpPath = _selectedGoalPath;
+    int tmpMin = _dailyGoalMin;
     showModalBottomSheet(
       context: context,
+      showDragHandle: true,
       isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setModal) {
-          final done = _completedLessons.contains(key);
-          return SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.85,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+          child: SingleChildScrollView(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    color: SalahColors.deepEmerald,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(course.title, style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                            Text(lesson.title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        color: SalahColors.champagneGold,
-                        icon: const Icon(Icons.share_outlined),
-                        onPressed: () => ShareHelper.shareText(
-                          title: '${course.title} — ${lesson.title}',
-                          arabic: lesson.arabic,
-                          body: lesson.content,
-                        ),
-                      ),
-                      IconButton(color: Colors.white, icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
+                const Text('Personalise Learning Roadmap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                const Text('Choose your starting level & daily goal (change anytime):', style: TextStyle(fontSize: 12.5)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _goalChoices
+                      .map((g) => ChoiceChip(
+                            label: Text(g, style: const TextStyle(fontSize: 11.5)),
+                            selected: tmpPath == g,
+                            onSelected: (_) => setModal(() => tmpPath = g),
+                          ))
+                      .toList(),
                 ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(18),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: SalahColors.champagneGold.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.5)),
-                        ),
-                        child: ArabicText(lesson.arabic, size: 26, textAlign: TextAlign.center),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(lesson.content, style: const TextStyle(fontSize: 15, height: 1.7)),
-                    ],
-                  ),
+                const SizedBox(height: 14),
+                const Text('Daily Goal (Minutes)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: _dailyDurations
+                      .map((m) => ChoiceChip(
+                            label: Text('${m}m'),
+                            selected: tmpMin == m,
+                            onSelected: (_) => setModal(() => tmpMin = m),
+                          ))
+                      .toList(),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: done ? SalahColors.successJade : SalahColors.royalEmerald,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: () async {
-                          await _toggleLesson(key);
-                          setModal(() {});
-                          onChanged();
-                        },
-                        icon: Icon(done ? Icons.check_circle : Icons.check),
-                        label: Text(done ? 'Completed ✓ (Tap to Unmark)' : 'Mark Lesson Complete'),
-                      ),
-                    ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      _saveGoal(tmpPath, tmpMin);
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('Save Learning Plan'),
                   ),
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 
-  void _openCourseDetail(_CourseData c) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setModal) {
-          final pct = _courseProgress(c);
-          final pctInt = (pct * 100).round();
-          return DefaultTabController(
-            length: 3,
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.88,
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: const BoxDecoration(
-                      color: SalahColors.deepEmerald,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(c.title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                            ),
-                            IconButton(color: Colors.white, icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                          ],
-                        ),
-                        Text(c.level, style: const TextStyle(color: SalahColors.softGold, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 10),
-                        LinearProgressIndicator(
-                          value: pct,
-                          color: SalahColors.champagneGold,
-                          backgroundColor: Colors.white24,
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Text('$pctInt% completed', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                            const Spacer(),
-                            TextButton.icon(
-                              onPressed: pctInt >= 80 ? () => _showCertificate(context, c.title, pctInt) : null,
-                              icon: Icon(Icons.workspace_premium, size: 17, color: pctInt >= 80 ? SalahColors.champagneGold : Colors.white38),
-                              label: Text(
-                                pctInt >= 80 ? 'View Certificate' : 'Certificate at 80%',
-                                style: TextStyle(color: pctInt >= 80 ? SalahColors.champagneGold : Colors.white54, fontSize: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const TabBar(tabs: [Tab(text: 'Lessons'), Tab(text: 'About'), Tab(text: 'Resources')]),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        ListView(
-                          padding: const EdgeInsets.all(14),
-                          children: c.modules.map((m) {
-                            final key = '${c.id}_${m.id}';
-                            final done = _completedLessons.contains(key);
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: Icon(
-                                  done ? Icons.check_circle_rounded : Icons.play_lesson_outlined,
-                                  color: done ? SalahColors.successJade : SalahColors.champagneGold,
-                                ),
-                                title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                                subtitle: Text(m.summary, style: const TextStyle(fontSize: 12.5)),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => _openLessonReader(c, m, () => setModal(() {})),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Text(c.about, style: const TextStyle(fontSize: 14.5, height: 1.6)),
-                        ),
-                        ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: c.resources
-                              .map((r) => Card(
-                                    margin: const EdgeInsets.only(bottom: 8),
-                                    child: ListTile(
-                                      leading: const Icon(Icons.check_circle_outline, color: SalahColors.champagneGold),
-                                      title: Text(r, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _showCertificate(BuildContext context, String courseTitle, int pct) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: SalahColors.deepEmerald,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: SalahColors.champagneGold, width: 2),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.workspace_premium, size: 54, color: SalahColors.champagneGold),
-            const SizedBox(height: 8),
-            const Text('CERTIFICATE OF COMPLETION',
-                style: TextStyle(color: SalahColors.champagneGold, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-            const SizedBox(height: 10),
-            const Text('Awarded by SALAH PLUS Academy', style: TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 8),
-            Text(courseTitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Text('Progress Achieved: $pct%', style: const TextStyle(color: SalahColors.softGold, fontSize: 12.5)),
-            const SizedBox(height: 6),
-            const Text('For mastery of Quran recitation, review with a qualified teacher.',
-                textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 11)),
-          ],
-        ),
-        actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.share_outlined, color: SalahColors.champagneGold),
-            label: const Text('Share', style: TextStyle(color: SalahColors.champagneGold)),
-            onPressed: () => ShareHelper.shareText(
-              title: 'SALAH PLUS Academy Certificate',
-              body: 'Completed "$courseTitle" ($pct% progress) in the SALAH PLUS Learning Academy!',
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: SalahColors.champagneGold, foregroundColor: SalahColors.deepEmerald),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Alhamdulillah'),
-          ),
-        ],
-      ),
-    );
+  List<Map<String, String>> _buildSrsCards(
+    List<Map<String, dynamic>> quranic,
+    List<Map<String, dynamic>> arPhrases,
+    List<Map<String, dynamic>> urPhrases,
+  ) {
+    final cards = <Map<String, String>>[];
+    for (final w in quranic) {
+      cards.add({
+        'id': 'q_${w['ar']}',
+        'tag': 'Quranic Arabic',
+        'term': w['ar'].toString(),
+        'tr': w['tr'].toString(),
+        'meaning': w['en'].toString(),
+        'extra': 'Urdu: ${w['ur']}  •  Root: ${w['root']}  •  Quran ${w['ref']}',
+      });
+    }
+    for (final p in arPhrases) {
+      cards.add({
+        'id': 'a_${p['en']}',
+        'tag': p['dialect'].toString(),
+        'term': p['ar'].toString(),
+        'tr': p['tr'].toString(),
+        'meaning': p['en'].toString(),
+        'extra': p['note'].toString(),
+      });
+    }
+    for (final u in urPhrases) {
+      cards.add({
+        'id': 'u_${u['en']}',
+        'tag': 'Urdu',
+        'term': u['ur'].toString(),
+        'tr': u['tr'].toString(),
+        'meaning': u['en'].toString(),
+        'extra': u['note'].toString(),
+      });
+    }
+    return cards;
   }
 
   @override
   Widget build(BuildContext context) {
-    final q = _quiz[_quizIdx % _quiz.length];
-    final totalLessons = _courses.fold<int>(0, (sum, c) => sum + c.modules.length);
-    final completedTotal = _courses.fold<int>(
-      0,
-      (sum, c) => sum + c.modules.where((m) => _completedLessons.contains('${c.id}_${m.id}')).length,
-    );
-    final overallPct = totalLessons == 0 ? 0.0 : completedTotal / totalLessons;
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ContentRepository.instance.getLanguageAcademy(),
+      builder: (ctx, snap) {
+        if (snap.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Language Academy')),
+            body: Center(child: Text('Error loading academy: ${snap.error}')),
+          );
+        }
+        if (!snap.hasData) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Language Academy')),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        final data = snap.data!;
+        final qaida = ((data['qaida_lessons'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final tajweed = ((data['tajweed_lessons'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final quranic = ((data['quranic_vocab'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final arPhrases = ((data['arabic_phrases'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final urPhrases = ((data['urdu_phrases'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final dialogues = ((data['dialogues'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final exercises = ((data['exercises'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        final srsCards = _buildSrsCards(quranic, arPhrases, urPhrases);
 
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text('Learning Academy'),
+        return Scaffold(
+          appBar: AppBar(
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Islamic Language Academy'),
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Personalise Plan',
+                icon: const Icon(Icons.tune_rounded, color: SalahColors.champagneGold),
+                onPressed: _openGoalDialog,
+              ),
+            ],
+            bottom: TabBar(
+              controller: _tabCtrl,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              tabs: const [
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Home', maxLines: 1))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Qaida', maxLines: 1))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Tajweed', maxLines: 1))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Arabic', maxLines: 1))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Urdu', maxLines: 1))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Practice', maxLines: 1))),
+              ],
+            ),
           ),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Courses'),
-              Tab(text: 'Arabic'),
-              Tab(text: 'Urdu'),
-              Tab(text: 'Quiz'),
+          body: TabBarView(
+            controller: _tabCtrl,
+            children: [
+              _buildHomeTab(qaida.length, tajweed.length, quranic.length, arPhrases.length, urPhrases.length, dialogues, srsCards),
+              _buildQaidaTab(qaida),
+              _buildTajweedTab(tajweed),
+              _buildArabicTab(quranic, arPhrases),
+              _buildUrduTab(urPhrases),
+              _buildPracticeTab(srsCards, dialogues, exercises),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHomeTab(
+    int qaidaCount,
+    int tajweedCount,
+    int quranicCount,
+    int arPhraseCount,
+    int urPhraseCount,
+    List<Map<String, dynamic>> dialogues,
+    List<Map<String, String>> srsCards,
+  ) {
+    final paths = [
+      (Icons.abc_rounded, 'Noorani Qaida', '$qaidaCount lessons • 28 audio letters', () => _tabCtrl.animateTo(1)),
+      (Icons.graphic_eq_rounded, 'Tajweed Academy', '$tajweedCount Hafs rules & stops', () => _tabCtrl.animateTo(2)),
+      (Icons.menu_book_rounded, 'Quranic Arabic', '$quranicCount root-tagged words', () { setState(() => _arabicFilter = 'Quranic'); _tabCtrl.animateTo(3); }),
+      (Icons.record_voice_over_outlined, 'MSA & Spoken Arabic', '$arPhraseCount phrases (Saudi/Gulf)', () { setState(() => _arabicFilter = 'Saudi & Gulf'); _tabCtrl.animateTo(3); }),
+      (Icons.mosque_outlined, 'Hajj & Umrah Arabic', 'Emergency large-text mode', () { setState(() { _arabicFilter = 'Hajj & Umrah'; _emergencyLarge = true; }); _tabCtrl.animateTo(3); }),
+      (Icons.translate_rounded, 'Urdu Academy', '9 extra letters + $urPhraseCount phrases', () => _tabCtrl.animateTo(4)),
+      (Icons.draw_outlined, 'Arabic Handwriting', 'Finger-trace 28 letters', () => _openHandwriting(false)),
+      (Icons.edit_note_rounded, 'Urdu Handwriting', 'Finger-trace Nastaliq letters', () => _openHandwriting(true)),
+      (Icons.forum_outlined, 'Conversation Sim', '${dialogues.length} roleplay scenarios', () => _tabCtrl.animateTo(5)),
+      (Icons.style_outlined, 'Smart Revision (SRS)', '${srsCards.length} flashcards (1–60d)', () {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => SrsRevisionSheet(cards: srsCards)));
+      }),
+      (Icons.psychology_outlined, 'Quran Hifz Planner', 'Memorize & revise Surahs', () => context.push('/quran-hifz')),
+      (Icons.history_edu_outlined, '211 Islamic Stories', 'Prophets, Seerah & Sahabah', () => context.push('/wakiya')),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(colors: [Color(0xFF032D24), SalahColors.royalEmerald]),
+            border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('YOUR LEARNING ROADMAP', style: TextStyle(color: SalahColors.champagneGold, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                  const Spacer(),
+                  InkWell(
+                    onTap: _openGoalDialog,
+                    child: Text('Edit ($_dailyGoalMin min/day)', style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(_selectedGoalPath, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _statPill('$_xp XP', 'Points'),
+                  _statPill('${_done.length}', 'Completed'),
+                  _statPill('${srsCards.length}', 'Vocab Cards'),
+                  _statPill('100%', 'Offline'),
+                ],
+              ),
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            // TAB 1: FULL STRUCTURED COURSES WITH READABLE LESSONS
-            ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF032D24), SalahColors.royalEmerald],
-                    ),
-                    border: Border.all(color: SalahColors.champagneGold.withValues(alpha: 0.5)),
-                  ),
+        const SizedBox(height: 14),
+        const SectionHeader(title: 'Suggested 50-Min Daily Programme'),
+        const SizedBox(height: 6),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: const [
+                _PlanRow('Noorani Qaida (Reading & Audio)', '10 min'),
+                _PlanRow('Tajweed (Hafs Rules)', '5 min'),
+                _PlanRow('Quranic Arabic Vocabulary', '10 min'),
+                _PlanRow('Spoken Arabic (MSA / Saudi / Gulf)', '15 min'),
+                _PlanRow('Urdu Reading, Writing & Speaking', '10 min'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const SectionHeader(title: 'All Learning Paths'),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.48,
+          ),
+          itemCount: paths.length,
+          itemBuilder: (_, i) {
+            final p = paths[i];
+            return InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: p.$4,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
+                      Icon(p.$1, color: SalahColors.champagneGold, size: 22),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('SALAH PLUS ACADEMY',
-                              style: TextStyle(color: SalahColors.champagneGold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: SalahColors.champagneGold.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              '$completedTotal / $totalLessons Lessons',
-                              style: const TextStyle(color: SalahColors.softGold, fontSize: 11, fontWeight: FontWeight.w800),
-                            ),
-                          ),
+                          Text(p.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          Text(p.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '6 complete courses with 28 full lessons: Quranic Arabic, Tajweed, Urdu Nastaliq, Pillars & Iman, Seerah & Fiqh of Salah.',
-                        style: TextStyle(color: Colors.white, fontSize: 13, height: 1.45),
-                      ),
-                      const SizedBox(height: 12),
-                      LinearProgressIndicator(
-                        value: overallPct,
-                        color: SalahColors.champagneGold,
-                        backgroundColor: Colors.white24,
-                        minHeight: 7,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Overall Mastery: ${(overallPct * 100).round()}% • Earn a certificate at 80% per course',
-                        style: const TextStyle(color: SalahColors.softGold, fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                ..._courses.map((c) {
-                  final pct = _courseProgress(c);
-                  final pctInt = (pct * 100).round();
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _openCourseDetail(c),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Educational Notice: XP & streaks track study consistency only — not religious merit. Transliteration is a temporary aid; review Quran recitation with a qualified teacher.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  Widget _statPill(String val, String label) => Column(
+        children: [
+          Text(val, style: const TextStyle(color: SalahColors.champagneGold, fontSize: 16, fontWeight: FontWeight.w800)),
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+        ],
+      );
+
+  Widget _buildQaidaTab(List<Map<String, dynamic>> lessons) {
+    final filtered = _qaidaLevel == 0
+        ? lessons
+        : lessons.where((l) => (l['level'] as num).toInt() == _qaidaLevel).toList();
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        ElevatedButton.icon(
+          onPressed: () => _openHandwriting(false),
+          icon: const Icon(Icons.draw_rounded),
+          label: const Text('Open Interactive Arabic Handwriting Pad (28 Letters)'),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [(0, 'All 4 Levels'), (1, 'L1: Alphabet'), (2, 'L2: Joining'), (3, 'L3: Harakat'), (4, 'L4: Advanced')]
+                .map((e) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(e.$2, style: const TextStyle(fontSize: 11.5)),
+                        selected: _qaidaLevel == e.$1,
+                        onSelected: (_) => setState(() => _qaidaLevel = e.$1),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        const SectionHeader(title: 'Structured Noorani Qaida Lessons'),
+        const SizedBox(height: 6),
+        ...filtered.map((ls) {
+          final id = ls['id'].toString();
+          final isDone = _done.contains(id);
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(ls['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5))),
+                      SourceBadge(label: 'Level ${ls['level']}'),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ArabicText(ls['ar'].toString(), size: 24, textAlign: TextAlign.center, color: SalahColors.champagneGold),
+                  Text(ls['tr'].toString(), textAlign: TextAlign.center, style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  Text(ls['en'].toString(), style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                  const SizedBox(height: 6),
+                  Text('Tip: ${ls['tip']}', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Listen',
+                        icon: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                        onPressed: () => NativeBridge.speakText(text: ls['example_word'].toString(), lang: 'ar'),
+                      ),
+                      Text('${ls['example_word']} (${ls['example_tr']})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                      const Spacer(),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _markDone(id),
+                        icon: Icon(isDone ? Icons.check_circle : Icons.check, size: 16),
+                        label: Text(isDone ? 'Done' : 'Complete', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+        const SectionHeader(title: '28 Arabic Letters (Tap to Hear Bundled Audio)'),
+        const SizedBox(height: 6),
+        ...List.generate(_arabicLetters.length, (i) {
+          final l = _arabicLetters[i];
+          final rawId = 'ar_l${(i + 1).toString().padLeft(2, '0')}';
+          return Card(
+            margin: const EdgeInsets.only(bottom: 6),
+            child: ListTile(
+              onTap: () => _speakRaw(rawId, '${l.$1} — ${l.$2}', 'Sound: ${l.$3}'),
+              leading: SizedBox(width: 44, child: ArabicText(l.$1, size: 32, textAlign: TextAlign.center, color: SalahColors.champagneGold)),
+              title: Text('${l.$2} (${l.$3})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: Text('Forms: ${l.$4}\n${l.$5}', style: const TextStyle(fontSize: 11.5)),
+              isThreeLine: true,
+              trailing: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildTajweedTab(List<Map<String, dynamic>> lessons) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Card(
+          color: SalahColors.champagneGold.withValues(alpha: 0.14),
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Default recitation tradition: Hafs \'an \'Asim. For verified Tajweed certification, always recite regularly before a qualified Quran teacher.',
+              style: TextStyle(fontSize: 12.5, height: 1.45),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ...lessons.map((tj) {
+          final id = tj['id'].toString();
+          final isDone = _done.contains(id);
+          final examples = ((tj['examples'] as List?) ?? const []).map((e) => e.toString()).toList();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(tj['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                      SourceBadge(label: tj['rule'].toString()),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ArabicText(tj['ar'].toString(), size: 22, textAlign: TextAlign.center, color: SalahColors.champagneGold),
+                  const SizedBox(height: 6),
+                  Text(tj['summary'].toString(), style: const TextStyle(fontSize: 13.5, height: 1.5)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: examples.map((ex) => Chip(label: Text(ex, style: const TextStyle(fontSize: 11.5)))).toList(),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(tj['mistake'].toString(), style: const TextStyle(fontSize: 12, color: SalahColors.warningAmber, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: 'Share Rule',
+                        icon: const Icon(Icons.share_outlined, size: 19, color: SalahColors.champagneGold),
+                        onPressed: () => ShareHelper.shareText(
+                          title: 'Tajweed — ${tj['title']}',
+                          arabic: tj['ar'].toString(),
+                          body: '${tj['summary']}\n${tj['mistake']}',
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _markDone(id),
+                        icon: Icon(isDone ? Icons.check_circle : Icons.check, size: 16),
+                        label: Text(isDone ? 'Mastered' : 'Mark Done', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildArabicTab(List<Map<String, dynamic>> quranic, List<Map<String, dynamic>> phrases) {
+    final filters = ['Quranic', 'Greetings', 'Saudi & Gulf', 'Travel & City', 'Hajj & Umrah'];
+    final isQuranic = _arabicFilter == 'Quranic';
+    final shownPhrases = phrases.where((p) => p['cat'] == _arabicFilter).toList();
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 46,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            children: filters
+                .map((f) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(f, style: const TextStyle(fontSize: 11.5)),
+                        selected: _arabicFilter == f,
+                        onSelected: (_) => setState(() => _arabicFilter = f),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ),
+        if (_arabicFilter == 'Hajj & Umrah')
+          SwitchListTile(
+            dense: true,
+            title: const Text('Emergency Large-Text Mode (Show driver/guard)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+            value: _emergencyLarge,
+            onChanged: (v) => setState(() => _emergencyLarge = v),
+          ),
+        Expanded(
+          child: isQuranic
+              ? ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+                  itemCount: quranic.length,
+                  itemBuilder: (_, i) {
+                    final w = quranic[i];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        leading: SizedBox(width: 64, child: ArabicText(w['ar'].toString(), size: 22, textAlign: TextAlign.center, color: SalahColors.champagneGold)),
+                        title: Text('${w['en']}  (${w['tr']})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        subtitle: Text('Urdu: ${w['ur']}  •  Root: ${w['root']}  •  ${w['pos']} (${w['ref']})', style: const TextStyle(fontSize: 11.5)),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                          onPressed: () => NativeBridge.speakText(text: w['ar'].toString(), lang: 'ar'),
+                        ),
+                      ),
+                    );
+                  },
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+                  itemCount: shownPhrases.length,
+                  itemBuilder: (_, i) {
+                    final p = shownPhrases[i];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Row(
                               children: [
-                                Expanded(child: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                                SourceBadge(label: '${c.modules.length} Lessons'),
+                                Expanded(child: Text(p['en'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5))),
+                                SourceBadge(label: p['dialect'].toString()),
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(c.level, style: const TextStyle(color: SalahColors.champagneGold, fontSize: 12, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 6),
-                            Text(c.about, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 10),
-                            LinearProgressIndicator(
-                              value: pct,
-                              color: SalahColors.royalEmerald,
-                              backgroundColor: SalahColors.champagneGold.withValues(alpha: 0.2),
-                              minHeight: 7,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            const SizedBox(height: 6),
+                            ArabicText(p['ar'].toString(), size: _emergencyLarge ? 32 : 22, textAlign: TextAlign.right),
+                            Text(p['tr'].toString(), style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 13, color: SalahColors.champagneGold)),
+                            const SizedBox(height: 3),
                             Row(
                               children: [
-                                Text('$pctInt% completed', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                const Spacer(),
-                                const Text('Start Learning →', style: TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                                Expanded(child: Text(p['note'].toString(), style: Theme.of(context).textTheme.bodySmall)),
+                                IconButton(
+                                  icon: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                                  onPressed: () => NativeBridge.speakText(text: p['ar'].toString(), lang: 'ar'),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.share_outlined, size: 18),
+                                  onPressed: () => ShareHelper.shareText(
+                                    title: p['en'].toString(),
+                                    arabic: p['ar'].toString(),
+                                    transliteration: p['tr'].toString(),
+                                    body: '${p['dialect']} • ${p['note']}',
+                                  ),
+                                ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  );
-                }),
-              ],
-            ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 
-            // TAB 2: Arabic Letters
-            ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: _arabicLetters.length + 1,
-              itemBuilder: (ctx, i) {
-                if (i == 0) {
-                  return const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      color: SalahColors.deepEmerald,
-                      child: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'Tap any letter card to hear its pronunciation, and study its connected forms and mouth position (Makhraj).',
-                          style: TextStyle(color: Colors.white, fontSize: 13),
-                        ),
+  Widget _buildUrduTab(List<Map<String, dynamic>> urPhrases) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        ElevatedButton.icon(
+          onPressed: () => _openHandwriting(true),
+          icon: const Icon(Icons.edit_note_rounded),
+          label: const Text('Open Urdu Nastaliq Handwriting Pad'),
+        ),
+        const SizedBox(height: 12),
+        const SectionHeader(title: '9 Extra Urdu Letters (Tap for Audio)'),
+        const SizedBox(height: 6),
+        ...List.generate(_urduExtraLetters.length, (i) {
+          final l = _urduExtraLetters[i];
+          return Card(
+            margin: const EdgeInsets.only(bottom: 6),
+            child: ListTile(
+              onTap: () => _speakRaw('ur_l${(i + 1).toString().padLeft(2, '0')}', '${l.$1} — ${l.$2}', l.$3),
+              leading: SizedBox(
+                width: 44,
+                child: Text(l.$1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'NotoNastaliqUrdu', fontSize: 28, color: SalahColors.champagneGold)),
+              ),
+              title: Text('${l.$2} (${l.$3})', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(l.$4),
+              trailing: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+        const SectionHeader(title: 'Do-Chashmi He (ھ) Aspirations'),
+        const SizedBox(height: 6),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _urduBlends
+                  .map((b) => Chip(label: Text('${b.$1} (${b.$2}) • ${b.$3}', style: const TextStyle(fontSize: 11.5))))
+                  .toList(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const SectionHeader(title: 'Urdu Phrases, Grammar & Proverbs'),
+        const SizedBox(height: 6),
+        ...urPhrases.map((u) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(u['en'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
+                        SourceBadge(label: u['cat'].toString()),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Text(
+                        u['ur'].toString(),
+                        style: const TextStyle(fontFamily: 'NotoNastaliqUrdu', fontSize: 22, height: 2.0, color: SalahColors.champagneGold),
                       ),
                     ),
-                  );
-                }
-                final idx = i - 1;
-                final l = _arabicLetters[idx];
-                final rawId = 'ar_l${(idx + 1).toString().padLeft(2, '0')}';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () => _speak(rawId, '${l.$1} — ${l.$2}', 'Sound: ${l.$3}'),
-                      leading: SizedBox(width: 48, child: ArabicText(l.$1, size: 34, textAlign: TextAlign.center, color: SalahColors.champagneGold)),
-                      title: Text('${l.$2}  (${l.$3})', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('Forms: ${l.$4}\nTip: ${l.$5}', style: const TextStyle(fontSize: 12)),
-                      isThreeLine: true,
-                      trailing: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                    Text(u['tr'].toString(), style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12.5)),
+                    Row(
+                      children: [
+                        Expanded(child: Text(u['note'].toString(), style: Theme.of(context).textTheme.bodySmall)),
+                        IconButton(
+                          icon: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                          onPressed: () => NativeBridge.speakText(text: u['ur'].toString(), lang: 'ur'),
+                        ),
+                      ],
                     ),
-                  ),
-                );
-              },
-            ),
+                  ],
+                ),
+              ),
+            )),
+      ],
+    );
+  }
 
-            // TAB 3: Urdu Extra Letters
-            ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                const Card(
-                  color: SalahColors.deepEmerald,
-                  child: Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                      'Urdu uses all 28 Arabic letters PLUS these 9 extra letters shown in Nastaliq script. Tap any card to hear it spoken.',
-                      style: TextStyle(color: Colors.white, fontSize: 13),
+  Widget _buildPracticeTab(
+    List<Map<String, String>> srsCards,
+    List<Map<String, dynamic>> dialogues,
+    List<Map<String, dynamic>> exercises,
+  ) {
+    final q = _dictQuery.trim().toLowerCase();
+    final dictMatches = q.isEmpty
+        ? srsCards.take(8).toList()
+        : srsCards.where((c) =>
+            (c['meaning'] ?? '').toLowerCase().contains(q) ||
+            (c['tr'] ?? '').toLowerCase().contains(q) ||
+            (c['extra'] ?? '').toLowerCase().contains(q) ||
+            (c['term'] ?? '').contains(_dictQuery.trim())).take(20).toList();
+
+    final ex = exercises[_quizIdx % exercises.length];
+    final opts = ((ex['opts'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final ans = ex['ans'].toString();
+
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        // SM-2 Smart Revision Launcher
+        Card(
+          color: SalahColors.deepEmerald,
+          child: ListTile(
+            leading: const Icon(Icons.style_rounded, color: SalahColors.champagneGold, size: 30),
+            title: const Text('Smart Revision Flashcards (SRS)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            subtitle: Text('${srsCards.length} cards • 1 / 3 / 7 / 14 / 30 / 60 day intervals', style: const TextStyle(color: SalahColors.softGold, fontSize: 12)),
+            trailing: const Icon(Icons.arrow_forward_rounded, color: SalahColors.champagneGold),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SrsRevisionSheet(cards: srsCards))),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Conversation Roleplay Simulator
+        const SectionHeader(title: 'Interactive Conversation Roleplay'),
+        const SizedBox(height: 6),
+        ...dialogues.map((d) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.forum_outlined, color: SalahColors.champagneGold),
+                title: Text(d['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: Text('${d['dialect']} • ${(d['turns'] as List).length} turns • Unlimited retries', style: const TextStyle(fontSize: 12)),
+                trailing: const Icon(Icons.play_arrow_rounded, color: SalahColors.champagneGold),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ConversationSimulatorSheet(
+                      dialogue: d,
+                      onComplete: () => _markDone('dlg_${d['id']}'),
                     ),
                   ),
                 ),
+              ),
+            )),
+        const SizedBox(height: 16),
+
+        // Offline Multilingual Dictionary
+        const SectionHeader(title: 'Offline Multilingual Dictionary (AR ↔ EN ↔ UR)'),
+        const SizedBox(height: 6),
+        TextField(
+          onChanged: (v) => setState(() => _dictQuery = v),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Lookup English, Arabic, Urdu or Roman (e.g., mercy, rizq, paani)...',
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...dictMatches.map((m) => Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                title: Text('${m['meaning']}  •  ${m['tr']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                subtitle: Text('${m['term']}  |  ${m['tag']}  |  ${m['extra']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.volume_up_rounded, size: 19, color: SalahColors.champagneGold),
+                  onPressed: () => NativeBridge.speakText(
+                    text: m['term'] ?? '',
+                    lang: (m['tag'] ?? '').contains('Urdu') ? 'ur' : 'ar',
+                  ),
+                ),
+              ),
+            )),
+        const SizedBox(height: 16),
+
+        // Interactive Multi-Track Quiz
+        SectionHeader(title: 'Quick Quiz (${(_quizIdx % exercises.length) + 1}/${exercises.length} • Score: $_quizScore)'),
+        const SizedBox(height: 6),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SourceBadge(label: ex['track'].toString()),
+                const SizedBox(height: 8),
+                Text(ex['q'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                 const SizedBox(height: 10),
-                ...List.generate(_urduExtraLetters.length, (idx) {
-                  final l = _urduExtraLetters[idx];
-                  final rawId = 'ur_l${(idx + 1).toString().padLeft(2, '0')}';
+                ...opts.map((opt) {
+                  final sel = _quizPicked == opt;
+                  final ok = opt == ans;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: ListTile(
-                        onTap: () => _speak(rawId, '${l.$1} — ${l.$2}', l.$3),
-                        leading: Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: SizedBox(
-                            width: 48,
-                            child: Text(l.$1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'NotoNastaliqUrdu', fontSize: 30, color: SalahColors.champagneGold)),
-                          ),
-                        ),
-                        title: Text('${l.$2}  (${l.$3})', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(l.$4),
-                        trailing: const Icon(Icons.volume_up_rounded, color: SalahColors.champagneGold),
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _quizPicked == null
+                            ? null
+                            : (ok ? SalahColors.successJade : (sel ? SalahColors.errorRose : null)),
+                        foregroundColor: _quizPicked != null && (ok || sel) ? Colors.white : null,
                       ),
+                      onPressed: _quizPicked != null
+                          ? null
+                          : () => setState(() {
+                                _quizPicked = opt;
+                                if (ok) _quizScore++;
+                              }),
+                      child: Text(opt, style: const TextStyle(fontSize: 14.5)),
                     ),
                   );
                 }),
+                if (_quizPicked != null)
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      _quizPicked = null;
+                      _quizIdx++;
+                    }),
+                    child: const Text('Next Question →'),
+                  ),
               ],
             ),
-
-            // TAB 4: Quiz
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Question ${(_quizIdx % _quiz.length) + 1} / ${_quiz.length}  •  Score: $_score',
-                      style: const TextStyle(color: SalahColors.champagneGold, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(q.$1, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ...q.$3.map((opt) {
-                    final selected = _picked == opt;
-                    final correct = opt == q.$2;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _picked == null ? null : (correct ? SalahColors.successJade : (selected ? SalahColors.errorRose : null)),
-                        ),
-                        onPressed: _picked != null ? null : () => setState(() { _picked = opt; if (correct) _score++; }),
-                        child: Text(opt, style: const TextStyle(fontSize: 17)),
-                      ),
-                    );
-                  }),
-                  if (_picked != null)
-                    OutlinedButton(
-                      onPressed: () => setState(() { _picked = null; _quizIdx++; }),
-                      child: const Text('Next Question'),
-                    ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
-class _LessonData {
-  final String id;
+class _PlanRow extends StatelessWidget {
   final String title;
-  final String summary;
-  final String arabic;
-  final String content;
-  const _LessonData({
-    required this.id,
-    required this.title,
-    required this.summary,
-    required this.arabic,
-    required this.content,
-  });
-}
+  final String dur;
+  const _PlanRow(this.title, this.dur);
 
-class _CourseData {
-  final String id;
-  final String title;
-  final String level;
-  final String about;
-  final List<String> resources;
-  final List<_LessonData> modules;
-  const _CourseData({
-    required this.id,
-    required this.title,
-    required this.level,
-    required this.about,
-    required this.resources,
-    required this.modules,
-  });
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle_outline, size: 16, color: SalahColors.champagneGold),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 13))),
+          Text(dur, style: const TextStyle(fontWeight: FontWeight.w800, color: SalahColors.champagneGold, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
 }

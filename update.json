@@ -1,8 +1,8 @@
 {
-  "version": "6.1.0",
-  "title": "SALAH PLUS v6.1.0",
-  "notes": "Comprehensive audited release: 211 sourced Islamic stories + 211 deep readings across 9 shelves (MIT, SamaOmmy/IQRA), 114 real Surah names & introductions everywhere (Quran Reader, Tafsir, Home, Continue Reading), Daily Hadith 'Read Full Hadith' deep-link, Daily Quran Verse fixed alignment with Audio/Bookmark/Share/Read Tafsir, 12 Prayer Calculation Methods (Dubai, Qatar, Kuwait, Singapore/MUIS, Turkey/Diyanet, Moonsighting Committee from adhan-kotlin MIT), Stop Adhan / Mute / Remind +10m notification controls, 5-tier Wazifa module with custom routines, live Search in Settings/More, always-visible Kindle Book Mode (Obsidian/Sepia/Ivory + Aa), 311-Dua Category Hub, 99 Names human recitation stream + offline speaker, 6-course 28-lesson Academy, and daily Verse/Hadith/Dua notification toggles.",
-  "apk_url_arm64": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/Salah-arm64-v8a.apk",
-  "apk_url_armv7": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/SalahPlus-v6.1.0-armeabi-v7a.apk",
-  "download_url": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/Salah-arm64-v8a.apk"
+  "version": "6.2.0",
+  "title": "SALAH PLUS v6.2.0",
+  "notes": "Includes ALL v5.0 + v6.0 + v6.1 + NEW Complete Offline Islamic Language Academy: Fixed Muezzin & Imam TabBar header, Personalised Roadmap & 50-min Daily Plan, 4-Level Noorani Qaida (20 lessons + 28 audio letters + Arabic Handwriting Pad), 12-lesson Hafs 'an 'Asim Tajweed Academy, 96 root-tagged Quranic Arabic words, 44 MSA/Saudi/Gulf/Hajj & Umrah phrases (Emergency Large-Text mode), Complete Urdu Academy (9 extra letters + Do-Chashmi He + 25 phrases + Nastaliq Handwriting Pad), Offline Multilingual Dictionary (EN↔AR↔UR), 6 branching offline Roleplay Dialogues, SM-2 Smart Revision Flashcards (1–60d), and 16-question multi-track quiz.",
+  "apk_url_arm64": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/SalahPlus-v6.2.0-arm64-v8a.apk",
+  "apk_url_armv7": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/SalahPlus-v6.2.0-armeabi-v7a.apk",
+  "download_url": "https://github.com/nadeemtaslim/salah-plus/raw/main/downloads/SalahPlus-v6.2.0-arm64-v8a.apk"
 }
